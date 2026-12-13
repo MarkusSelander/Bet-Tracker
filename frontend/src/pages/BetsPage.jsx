@@ -5,13 +5,15 @@ import { useOutletContext, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import BetFilters from '../components/BetFilters';
 import BetLedger, { LedgerToolbar } from '../components/BetLedger';
+import BetSavedFilters from '../components/BetSavedFilters';
 import BetTicketDialog from '../components/BetTicketDialog';
 import { Metric, MetricRail } from '../components/ds/Metric';
 import Money from '../components/ds/Money';
 import { EmptyState } from '../components/ds/Section';
 import PageHeader from '../components/PageHeader';
 import { Button } from '../components/ui/button';
-import { computeActiveKpis, sortBets } from '../lib/betsDisplay';
+import { summarizeLedger } from '../lib/betLedger';
+import { betOrders } from '../lib/betsDisplay';
 import { toCreatePayload, toUpdatePayload } from '../lib/betTicket';
 import { filterBets, parseFilters, toBetsApiSearch } from '../lib/filters';
 import { formatCurrency } from '../lib/format';
@@ -21,16 +23,8 @@ import { fetchJson, invalidateTrackerData, queryKeys } from '../lib/queryClient'
 const PAGE_SIZE = 20;
 const EMPTY = [];
 
-function BetMetrics({ bets, currency, onPending }) {
-  const { count, stake, potential } = computeActiveKpis(bets);
-  const totals = bets.reduce(
-    (acc, bet) => {
-      acc.stake += Number(bet.stake) || 0;
-      if (bet.status !== 'pending') acc.result += Number(bet.result) || 0;
-      return acc;
-    },
-    { stake: 0, result: 0 }
-  );
+function BetMetrics({ totals, count, currency, onPending }) {
+  const { open, openStake, potential } = totals;
   return (
     <div data-testid="bets-kpis">
       <MetricRail
@@ -40,26 +34,30 @@ function BetMetrics({ bets, currency, onPending }) {
         <Metric
           label="Resultat"
           value={<Money value={totals.result} currency={currency} signed />}
-          hint={`${bets.length - count} oppgjort`}
+          hint={`${count - open} oppgjort`}
         />
         <Metric
           label="Innsats"
           value={<Money value={totals.stake} currency={currency} />}
-          hint={`Fordelt på ${bets.length} spill`}
+          hint={`Fordelt på ${count} spill`}
         />
         <Metric
           label="Åpne spill"
           testId="kpi-active-bets"
-          value={count}
-          hint={<span data-testid="kpi-active-stake">{formatCurrency(stake, currency)} i spill</span>}
+          value={open}
+          hint={
+            <span data-money data-testid="kpi-active-stake">
+              {formatCurrency(openStake, currency)} i spill
+            </span>
+          }
           onClick={onPending}
-          ariaLabel={`${count} åpne spill. Filtrer på åpne spill.`}
+          ariaLabel={`${open} åpne spill. Filtrer på åpne spill.`}
         />
         <Metric
           label="Mulig gevinst"
           testId="kpi-potential"
           value={<Money value={potential} currency={currency} signed />}
-          hint={`Utbetaling ${formatCurrency(stake + potential, currency, 0)}`}
+          hint={<span data-money>Utbetaling {formatCurrency(openStake + potential, currency, 0)}</span>}
           onClick={onPending}
         />
       </MetricRail>
@@ -69,7 +67,7 @@ function BetMetrics({ bets, currency, onPending }) {
 
 function Pagination({ page, pages, onChange }) {
   return (
-    <nav className="flex flex-wrap items-center justify-between gap-2" aria-label="Spillsider">
+    <nav className="mt-4 flex flex-wrap items-center justify-between gap-2" aria-label="Spillsider">
       <Button variant="secondary" onClick={() => onChange(page - 1)} disabled={page === 1} aria-label="Forrige side">
         <ChevronLeft />
         <span className="hidden sm:inline">Forrige</span>
@@ -116,8 +114,11 @@ export default function BetsPage() {
   const query = useBets(apiSearch);
   const bets = query.data || EMPTY;
   const [sort, setSort] = useState({ key: 'date', dir: 'desc' });
-  const ordered = useMemo(() => sortBets(bets, sort.key, sort.dir), [bets, sort]);
+  const orders = useMemo(() => betOrders(bets, sort.key), [bets, sort.key]);
+  const ordered = orders[sort.dir];
   const filtered = useMemo(() => filterBets(ordered, filters), [ordered, filters]);
+  const totals = useMemo(() => summarizeLedger(filtered), [filtered]);
+  const filterInput = useRef(null);
   const [view, setView] = useState('list');
   const [requestedPage, setPage] = useState(1);
   const ledger = useRef(null);
@@ -126,7 +127,7 @@ export default function BetsPage() {
   const [dialog, setDialog] = useState(null);
   const ticket = search.get('new') === '1' ? { mode: 'create' } : dialog;
   const saving = useRef(false);
-  const loading = query.isPending || query.isPlaceholderData;
+  const loading = query.isPending;
   const hasFilters = Boolean(apiSearch || filters.q || filters.period === 'custom');
 
   function patchFilters(patch) {
@@ -143,12 +144,13 @@ export default function BetsPage() {
     setPage(1);
   }
 
-  function clearFilters() {
-    setSearch('', { replace: true });
+  function replaceFilters(params = '') {
+    setSearch(params, { replace: true });
     setPage(1);
   }
 
   function changeSort(next) {
+    if (ledger.current?.getBoundingClientRect().top < 0) ledger.current.scrollIntoView({ block: 'start' });
     setSort(next);
     setPage(1);
   }
@@ -197,10 +199,18 @@ export default function BetsPage() {
         title="Spill"
         testId="bets-title"
         action={
-          <Button data-testid="add-bet-btn" onClick={openCreate}>
-            <Plus />
-            Nytt spill
-          </Button>
+          <>
+            <BetSavedFilters
+              key={user?.user_id || user?.email}
+              user={user}
+              filters={filters}
+              onApply={replaceFilters}
+            />
+            <Button data-testid="add-bet-btn" onClick={openCreate}>
+              <Plus />
+              Nytt spill
+            </Button>
+          </>
         }
       />
 
@@ -208,7 +218,8 @@ export default function BetsPage() {
         filters={filters}
         bets={client.getQueryData(queryKeys.bets('')) || bets}
         onChange={patchFilters}
-        onClear={clearFilters}
+        input={filterInput}
+        onClear={() => replaceFilters()}
       />
 
       {query.isError && (
@@ -230,18 +241,34 @@ export default function BetsPage() {
       ) : filtered.length ? (
         <>
           <BetMetrics
-            bets={filtered}
+            count={filtered.length}
+            totals={totals}
             currency={currency}
             onPending={() => patchFilters({ status: filters.status === 'pending' ? '' : 'pending' })}
           />
-          <section className="scroll-mt-20 space-y-3 lg:scroll-mt-4" ref={ledger} aria-label="Spilliste">
-            <LedgerToolbar count={filtered.length} view={view} onView={setView} sort={sort} onSort={changeSort} />
+          <section
+            className="report-grid scroll-mt-16 lg:scroll-mt-0"
+            ref={ledger}
+            aria-label="Spilliste"
+            aria-busy={query.isPlaceholderData}
+          >
+            <LedgerToolbar
+              count={filtered.length}
+              onFind={() => {
+                filterInput.current?.scrollIntoView({ block: 'center' });
+                filterInput.current?.focus({ preventScroll: true });
+              }}
+              view={view}
+              onView={setView}
+              sort={sort}
+              onSort={changeSort}
+            />
             <BetLedger
+              key={`${view}-${sort.key}-${sort.dir}-${page}-${apiSearch}`}
               bets={filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)}
               currency={currency}
               onOpen={(bet) => setDialog({ mode: 'view', bet })}
-              sort={sort}
-              onSort={changeSort}
+              days={sort.key === 'date' ? totals.days : null}
               view={view}
             />
             {pages > 1 && (
@@ -256,6 +283,10 @@ export default function BetsPage() {
             )}
           </section>
         </>
+      ) : query.isPlaceholderData ? (
+        <p role="status" className="text-sm text-text-secondary">
+          Oppdaterer spill…
+        </p>
       ) : (
         !query.isError && (
           <EmptyState
@@ -268,7 +299,7 @@ export default function BetsPage() {
                 : 'Legg inn ditt første spill for å følge resultatene dine.'
             }
             action={
-              <Button variant="secondary" onClick={hasFilters ? clearFilters : openCreate}>
+              <Button variant="secondary" onClick={hasFilters ? () => replaceFilters() : openCreate}>
                 {hasFilters ? 'Nullstill søk og filtre' : 'Legg til spill'}
               </Button>
             }

@@ -264,10 +264,6 @@
       stroke-width 180ms var(--ease-out),
       opacity 180ms;
   }
-
-  .ledger-grid > button:hover {
-    border-color: rgb(var(--primary) / 0.4);
-  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -295,22 +291,23 @@
     transform: translateX(2px) skewX(-7deg);
   }
 
+  .score-line > a > span:nth-child(2),
+  [data-sonner-toast][data-type='success'] [data-icon],
   .result-total > span {
-    animation: bt-rise 360ms var(--ease-out) backwards;
+    animation: bt-rise 300ms var(--ease-out) backwards;
   }
 
-  .ledger-grid > button,
   .calendar-grid > div {
     animation: bt-rise 320ms var(--ease-out) backwards;
   }
 
-  :is(.calendar-grid, .ledger-grid) > :nth-child(2) {
+  .calendar-grid > :nth-child(2) {
     animation-delay: 30ms;
   }
-  :is(.calendar-grid, .ledger-grid) > :nth-child(3) {
+  .calendar-grid > :nth-child(3) {
     animation-delay: 60ms;
   }
-  :is(.calendar-grid, .ledger-grid) > :nth-child(n + 4) {
+  .calendar-grid > :nth-child(n + 4) {
     animation-delay: 90ms;
   }
 

@@ -1,5 +1,5 @@
 import { LineChart as LineChartIcon } from 'lucide-react';
-import { useId, useMemo } from 'react';
+import { memo, useId, useMemo } from 'react';
 import {
   Area,
   Bar,
@@ -14,6 +14,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { useDisplay } from '../contexts/DisplayContext';
 import { useReducedMotion } from '../hooks/use-reduced-motion';
 import { curveDomain, niceTicks } from '../lib/chartScale';
 import { formatAxisAmount, formatCurrency, formatSignedCurrency } from '../lib/format';
@@ -55,6 +56,11 @@ function PerformanceTooltip({ active, payload, currency, clickable }) {
           label: 'Dagens resultat',
           value: formatSignedCurrency(row.daily_pl, currency),
           className: toneTextClass(row.daily_pl),
+        },
+        row.previous_pl != null && {
+          label: `Forrige · ${formatShortDate(row.previous_date)}`,
+          value: formatSignedCurrency(row.previous_pl, currency),
+          className: 'text-accent',
         },
         { label: 'Spill', value: row.bets ?? 0 },
         row.daily_stake ? { label: 'Oppgjort innsats', value: formatCurrency(row.daily_stake, currency) } : null,
@@ -125,7 +131,7 @@ export function PerformanceLegend({ showDrawdown = true }) {
  * how far it sits under its running peak, and the
  * latest value is tagged on the axis.
  */
-export default function PerformanceChart({
+function PerformanceChart({
   data,
   currency = 'NOK',
   height = 300,
@@ -136,6 +142,7 @@ export default function PerformanceChart({
   emptyText = 'Ingen oppgjorte spill i perioden',
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const { hidden } = useDisplay();
   const reducedMotion = useReducedMotion();
   const rows = useMemo(() => withDrawdown(Array.isArray(data) ? data : []), [data]);
   const summary = useMemo(() => curveSummary(rows), [rows]);
@@ -161,8 +168,12 @@ export default function PerformanceChart({
   const split = hi <= 0 ? 0 : lo >= 0 ? 1 : hi / (hi - lo);
   const flatLine = dataMax === dataMin;
   const drawdownOn = mode === 'line' && summary.maxDrawdown < 0;
-  const domain = curveDomain(dataMin, dataMax, { bottom: 0.08, top: 0.12 });
-  const ticks = niceTicks(lo, hi, 4);
+  const compare = rows[0].previous_pl != null;
+  const previous = compare ? rows.map((row) => row.previous_pl) : [];
+  const min = Math.min(dataMin, ...previous);
+  const max = Math.max(dataMax, ...previous);
+  const domain = curveDomain(min, max, { bottom: 0.08, top: 0.12 });
+  const ticks = niceTicks(Math.min(0, min), Math.max(0, max), 4);
   const { last } = summary;
   const lastText = `${last > 0 ? '+' : ''}${formatAxisAmount(last, currency)}`;
   const animate = !reducedMotion;
@@ -173,10 +184,10 @@ export default function PerformanceChart({
     if (date && onDateSelect) onDateSelect(date);
   };
 
-  const ariaLabel = `Akkumulert resultat ${formatSignedCurrency(last, currency)}. Topp ${formatSignedCurrency(
-    summary.peak,
-    currency
-  )}, bunn ${formatSignedCurrency(summary.trough, currency)}, ${rows.length} dager med spill.`;
+  const amount = (value) => formatSignedCurrency(value, currency);
+  const ariaLabel = hidden
+    ? 'Akkumulert resultat, beløp skjult'
+    : `Akkumulert resultat ${amount(last)}. Topp ${amount(summary.peak)}, bunn ${amount(summary.trough)}.`;
 
   return (
     <div className={cn('w-full', className)} data-testid={testId} role="group" aria-label={ariaLabel}>
@@ -286,6 +297,21 @@ export default function PerformanceChart({
               name="Topp"
             />
           ) : null}
+          {compare && (
+            <Line
+              yAxisId="main"
+              type="monotone"
+              dataKey="previous_pl"
+              stroke={CHART.info}
+              strokeWidth={2}
+              strokeDasharray="6 5"
+              dot={false}
+              activeDot={false}
+              animationDuration={300}
+              isAnimationActive={animate}
+              name="Forrige periode"
+            />
+          )}
           {mode === 'bar' ? null : (
             <Area
               yAxisId="main"
@@ -301,7 +327,7 @@ export default function PerformanceChart({
               )}
               activeDot={({ key, ...props }) => <ActiveDot key={key} {...props} />}
               isAnimationActive={animate}
-              animationDuration={700}
+              animationDuration={350}
               animationEasing="ease-out"
             />
           )}
@@ -314,10 +340,12 @@ export default function PerformanceChart({
             strokeOpacity={0.35}
             strokeDasharray="2 4"
             ifOverflow="visible"
-            label={<LastValueTag text={lastText} color={toneColor(last)} />}
+            label={!hidden && <LastValueTag text={lastText} color={toneColor(last)} />}
           />
         </ComposedChart>
       </ResponsiveContainer>
     </div>
   );
 }
+
+export default memo(PerformanceChart);

@@ -394,3 +394,14 @@ def test_streak_is_empty_when_no_won_or_lost_bets():
     assert stats["best_win_streak"] == 0
     assert stats["worst_loss_streak"] == 0
 
+
+def test_form_is_last_ten_settled_in_chronological_order_including_cashout_and_push():
+    bets = [_bet(time=f"{hour:02d}:00:00", game=f"Match {hour}") for hour in range(12)]
+    bets[10].update(status="cashed")
+    bets[11].update(status="push")
+    bets.append(_bet(time="20:00:00", status="pending", result=600))
+    stats = compute_stats(bets[::-1])
+    form = stats["recent_form"]
+    assert [row["game"] for row in form] == [f"Match {hour}" for hour in range(2, 12)]
+    assert [row["status"] for row in form[-2:]] == ["cashed", "push"]
+    assert build_chart_data(bets)[-1]["cumulative_pl"] == stats["total_profit_loss"]

@@ -1,18 +1,18 @@
-// Recharts needs literal colors; keep these in step with the tokens in index.css.
+// SVG attributes resolve these variables when the user switches themes.
 export const CHART = {
-  positive: '#45E6AD',
-  positiveSoft: '#6CEAC4',
-  negative: '#F06A72',
-  negativeSoft: '#FF9EA3',
-  info: '#74AAFF',
-  warning: '#F2B84B',
-  neutral: '#95A3AA',
-  grid: '#253030',
-  axis: '#8F9EA5',
-  zero: '#3A4A52',
-  surface: '#121919',
-  background: '#0B0F0F',
-  text: '#F2F5F4',
+  positive: 'rgb(var(--primary))',
+  positiveSoft: 'rgb(var(--primary-strong))',
+  negative: 'rgb(var(--destructive))',
+  negativeSoft: 'rgb(var(--destructive-strong))',
+  info: 'rgb(var(--accent))',
+  warning: 'rgb(var(--warning))',
+  neutral: 'rgb(var(--text-muted))',
+  grid: 'rgb(var(--hairline))',
+  axis: 'rgb(var(--text-muted))',
+  zero: 'rgb(var(--border))',
+  surface: 'rgb(var(--surface))',
+  background: 'rgb(var(--background))',
+  text: 'rgb(var(--text-primary))',
 };
 
 export const STATUS_COLORS = {

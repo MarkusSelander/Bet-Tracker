@@ -1,5 +1,5 @@
 import { Search, SlidersHorizontal, X } from 'lucide-react';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { ODDS_RANGES } from '../lib/filters';
 import { STATUS_LABELS, TICKET_TYPE_LABELS } from '../lib/format';
 import { Kbd } from './ds/Section';
@@ -54,11 +54,10 @@ const FilterSelect = memo(({ field, options, value, onChange }) => {
 });
 FilterSelect.displayName = 'FilterSelect';
 
-export default function BetFilters({ filters, bets, onChange, onClear }) {
+export default function BetFilters({ filters, bets, onChange, onClear, input }) {
   const [expanded, setExpanded] = useState(false);
   const [search, setSearch] = useState(filters.q);
   const [previousQuery, setPreviousQuery] = useState(filters.q);
-  const input = useRef(null);
   if (previousQuery !== filters.q) {
     setPreviousQuery(filters.q);
     setSearch(filters.q);
@@ -99,7 +98,7 @@ export default function BetFilters({ filters, bets, onChange, onClear }) {
     };
     window.addEventListener('keydown', focusSearch);
     return () => window.removeEventListener('keydown', focusSearch);
-  }, []);
+  }, [input]);
 
   const select = (field) => (
     <FilterSelect
@@ -183,7 +182,7 @@ export default function BetFilters({ filters, bets, onChange, onClear }) {
       )}
 
       {expanded && (
-        <div id="more-filters" className="grid animate-fade-in grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+        <div id="more-filters" className="grid animate-enter grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
           {advanced.map(select)}
         </div>
       )}

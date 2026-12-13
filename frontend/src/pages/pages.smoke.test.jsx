@@ -394,3 +394,27 @@ test('focusing a daily result marks the curve and arrow keys keep calendar links
   }
   expect(errors).toEqual([]);
 });
+
+test('dashboard toggles the reference curve while keeping the current result and form links', async () => {
+  const view = await renderAt('/dashboard', <Dashboard />);
+  try {
+    const chart = view.container.querySelector('[data-testid="dashboard-chart"]');
+    const toggle = [...view.container.querySelectorAll('button')].find((button) =>
+      button.textContent.includes('Sammenlign')
+    );
+    const count = () => chart.querySelectorAll('.recharts-line-curve').length;
+    const original = count();
+    await act(async () => toggle.click());
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(count()).toBe(original + 1);
+    expect(chart.textContent).toContain('+670');
+    const links = view.container.querySelectorAll('ol[aria-label="Siste oppgjorte spill"] a');
+    expect(links.length).toBe(BETS.filter((row) => row.status !== 'pending').length);
+    expect(links[0].getAttribute('href')).toContain('/calendar?');
+    await act(async () => toggle.click());
+    expect(count()).toBe(original);
+  } finally {
+    view.cleanup();
+  }
+  expect(errors).toEqual([]);
+});

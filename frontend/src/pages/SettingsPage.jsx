@@ -8,6 +8,7 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { useAuth } from '../contexts/AuthContext';
+import { useDisplay } from '../contexts/DisplayContext';
 import { fetchWithTimeout, getSessionToken } from '../lib/fetch';
 import { useUsdRate } from '../lib/queries';
 import { fetchJson, invalidateTrackerData } from '../lib/queryClient';
@@ -38,6 +39,8 @@ function HistoryTransfer() {
     if (hash === '#import') document.getElementById('import')?.focus();
   }, [hash]);
 
+  const { hidden } = useDisplay();
+
   async function download() {
     setBusy('export');
     try {
@@ -49,7 +52,7 @@ function HistoryTransfer() {
       link.download = `bets_export_${new Date().toISOString().split('T')[0]}.csv`;
       link.click();
       URL.revokeObjectURL(url);
-      toast.success('Spill eksportert');
+      toast.success(hidden ? 'CSV-filen inneholder beløp' : 'Spill eksportert');
     } catch {
       toast.error('Kunne ikke eksportere spill');
     } finally {
@@ -178,6 +181,7 @@ function HistoryTransfer() {
 
 export default function SettingsPage() {
   const { user, updateUser } = useAuth();
+  const { hidden } = useDisplay();
   const { data: fx } = useUsdRate(user?.currency);
   const currency = user?.currency || 'NOK';
   const [unitSize, setUnitSize] = useState(user?.unit_size ? String(user.unit_size) : '');
@@ -241,6 +245,7 @@ export default function SettingsPage() {
                 <div className="mt-2 flex items-center gap-2">
                   <Input
                     id="unit-size"
+                    type={hidden ? 'password' : 'text'}
                     inputMode="decimal"
                     value={unitSize}
                     onChange={(event) => setUnitSize(event.target.value)}

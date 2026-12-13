@@ -7,6 +7,7 @@ import { cn } from '../../lib/utils';
  * the 1px gap over a hairline background draws the dividers in every layout.
  */
 const SPAN_RESET = {
+  md: 'md:[&>*:last-child:nth-child(odd)]:col-span-1',
   sm: 'sm:[&>*:last-child:nth-child(odd)]:col-span-1',
   lg: 'lg:[&>*:last-child:nth-child(odd)]:col-span-1',
 };
@@ -27,7 +28,19 @@ export function MetricRail({ children, className, columns = 'lg:grid-cols-5', wi
   );
 }
 
-export function Metric({ label, icon: Icon, value, hint, to, onClick, testId, ariaLabel, children, className }) {
+export function Metric({
+  valueKey,
+  label,
+  icon: Icon,
+  value,
+  hint,
+  to,
+  onClick,
+  testId,
+  ariaLabel,
+  children,
+  className,
+}) {
   const interactive = Boolean(to || onClick);
   const body = (
     <>
@@ -47,7 +60,10 @@ export function Metric({ label, icon: Icon, value, hint, to, onClick, testId, ar
           />
         ) : null}
       </span>
-      <span className="mt-2.5 block font-heading text-[clamp(0.9375rem,14cqw,1.375rem)] font-bold leading-none tracking-tight figure">
+      <span
+        key={valueKey}
+        className="mt-2.5 block font-heading text-[clamp(0.9375rem,14cqw,1.375rem)] font-bold leading-none tracking-tight figure"
+      >
         {value}
       </span>
       {hint ? <span className="mt-2 block truncate text-xs text-text-muted">{hint}</span> : null}

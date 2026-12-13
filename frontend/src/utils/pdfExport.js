@@ -1,6 +1,8 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { settledBets } from '../lib/analytics.js';
 import { STATUS_LABELS, formatCurrency } from '../lib/format.js';
+import { withDrawdown } from '../lib/tone.js';
 
 const INK = [24, 24, 27];
 const MUTED = [113, 113, 122];
@@ -186,6 +188,10 @@ function drawLineChart(pdf, data, y, valueKey, title) {
 
   pdf.setDrawColor(...GREEN);
   pdf.setLineWidth(0.7);
+  if (points.length === 1) {
+    pdf.setFillColor(...plColor(values[0]));
+    pdf.circle(plotX + plotW / 2, points[0][1], 1.2, 'F');
+  }
   points.forEach((point, index) => {
     if (index === 0) return;
     pdf.line(points[index - 1][0], points[index - 1][1], point[0], point[1]);
@@ -194,8 +200,12 @@ function drawLineChart(pdf, data, y, valueKey, title) {
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(7);
   pdf.setTextColor(...MUTED);
-  pdf.text(data[0].date || '', plotX, plotY + plotH + 4);
-  pdf.text(data[data.length - 1].date || '', plotX + plotW, plotY + plotH + 4, { align: 'right' });
+  if (points.length === 1) {
+    pdf.text(data[0].date || '', plotX + plotW / 2, plotY + plotH + 4, { align: 'center' });
+  } else {
+    pdf.text(data[0].date || '', plotX, plotY + plotH + 4);
+    pdf.text(data[data.length - 1].date || '', plotX + plotW, plotY + plotH + 4, { align: 'right' });
+  }
 
   return nextY + height + 10;
 }
@@ -270,7 +280,7 @@ function buildKpis(stats, currency) {
     { label: 'Treffprosent', value: `${(stats?.win_rate || 0).toFixed(1)}%` },
     { label: 'Spill totalt', value: String(bets) },
     { label: 'Innsats', value: money(stake, currency) },
-    { label: 'Snittinnsats', value: money(stake / (bets || 1), currency) },
+    { label: 'Snittinnsats', value: money(stake / (settledBets(stats) || 1), currency) },
   ];
 }
 
@@ -362,17 +372,7 @@ function startReport({ title, subtitle, meta, stats, currency }) {
   return { pdf, y };
 }
 
-export const exportDashboardToPDF = async (stats, chartData, recentBets, currency, extra = {}) => {
-  const generatedAt = new Date().toLocaleString('nb-NO');
-  const { pdf, y: startY } = startReport({
-    title: 'Resultatrapport',
-    subtitle: [extra.userName, `Siste ${extra.period || '30'} dager og åpne spill`].filter(Boolean).join('  ·  '),
-    meta: generatedAt,
-    stats,
-    currency,
-  });
-  let y = startY;
-
+function drawPeriod(pdf, y, chartData, currency) {
   const extremes = chartExtremes(chartData);
   if (extremes) {
     y = sectionTitle(pdf, 'Periode', y);
@@ -402,7 +402,19 @@ export const exportDashboardToPDF = async (stats, chartData, recentBets, currenc
     );
   }
 
-  y = drawLineChart(pdf, chartData, y, 'cumulative_pl', 'Akkumulert resultat');
+  return drawLineChart(pdf, chartData, y, 'cumulative_pl', 'Akkumulert resultat');
+}
+
+export const exportDashboardToPDF = async (stats, chartData, recentBets, currency, extra = {}) => {
+  const generatedAt = new Date().toLocaleString('nb-NO');
+  const { pdf, y: startY } = startReport({
+    title: 'Resultatrapport',
+    subtitle: [extra.userName, `Siste ${extra.period || '30'} dager og åpne spill`].filter(Boolean).join('  ·  '),
+    meta: generatedAt,
+    stats,
+    currency,
+  });
+  let y = drawPeriod(pdf, startY, chartData, currency);
 
   const pendingBets = extra.pendingBets || [];
   if (pendingBets.length) {
@@ -425,44 +437,37 @@ export const exportAnalyticsToPDF = async (stats, currency, extra = {}) => {
   const period = extra.periodLabel || 'Valgt periode';
   const sport = extra.sportLabel || 'Alle sporter';
   const { pdf, y: startY } = startReport({
-    title: 'Analyserapport',
+    title: extra.month ? 'Månedsrapport' : 'Analyserapport',
     subtitle: extra.userName ? `${extra.userName}  ·  ${period}  ·  ${sport}` : `${period}  ·  ${sport}`,
     meta: generatedAt,
     stats,
     currency,
   });
-  let y = startY;
-
-  const extremes = chartExtremes(extra.chartData);
-  if (extremes) {
-    y = sectionTitle(pdf, 'Periode', y);
+  let y = drawPeriod(pdf, startY, extra.chartData, currency);
+  if (extra.month && extra.chartData?.length) {
     y = addTable(
       pdf,
-      y,
+      sectionTitle(pdf, 'Dag for dag', y),
       [
-        { header: 'Dag', key: 'label' },
         { header: 'Dato', key: 'date' },
+        { header: 'Spill', key: 'bets', align: 'right' },
+        { header: 'Oppgjort innsats', key: 'stake', align: 'right' },
         { header: 'Resultat', key: 'result', align: 'right' },
+        { header: 'Akkumulert', key: 'total', align: 'right' },
+        { header: 'Fra toppen', key: 'drawdown', align: 'right' },
       ],
-      [
-        {
-          label: 'Beste dag',
-          date: extremes.best.date,
-          result: signedMoney(extremes.best.daily_pl, currency),
-          resultRaw: extremes.best.daily_pl,
-        },
-        {
-          label: 'Svakeste dag',
-          date: extremes.worst.date,
-          result: signedMoney(extremes.worst.daily_pl, currency),
-          resultRaw: extremes.worst.daily_pl,
-        },
-      ],
+      withDrawdown(extra.chartData).map((row) => ({
+        date: row.date,
+        bets: row.bets,
+        stake: money(row.daily_stake, currency),
+        result: signedMoney(row.daily_pl, currency),
+        resultRaw: row.daily_pl,
+        total: signedMoney(row.cumulative_pl, currency),
+        drawdown: money(row.drawdown, currency),
+      })),
       { colorColumn: 'result' }
     );
   }
-
-  y = drawLineChart(pdf, extra.chartData, y, 'cumulative_pl', 'Akkumulert resultat');
 
   const breakdowns = [
     ['Per sport', extra.sportStats],
@@ -481,5 +486,6 @@ export const exportAnalyticsToPDF = async (stats, currency, extra = {}) => {
   });
 
   drawFooters(pdf, generatedAt);
-  pdf.save(`bet-tracker-analyse-${new Date().toISOString().split('T')[0]}.pdf`);
+  const filename = extra.month ? `manedsrapport-${extra.month}` : `analyse-${new Date().toISOString().split('T')[0]}`;
+  pdf.save(`bet-tracker-${filename}.pdf`);
 };

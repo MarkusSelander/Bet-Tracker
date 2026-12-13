@@ -1,5 +1,5 @@
 import { Coins } from 'lucide-react';
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { Bar, BarChart, CartesianGrid, Rectangle, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useReducedMotion } from '../hooks/use-reduced-motion';
 import { formatAxisAmount, formatCurrency } from '../lib/format';
@@ -72,7 +72,7 @@ function withStake(rows) {
   }, []);
 }
 
-export default function DailyTurnoverChart({ data, currency, truncated, onDateSelect }) {
+function DailyTurnoverChart({ data, currency, truncated, onDateSelect }) {
   const rows = useMemo(() => withStake(data), [data]);
   const reducedMotion = useReducedMotion();
 
@@ -194,3 +194,5 @@ export default function DailyTurnoverChart({ data, currency, truncated, onDateSe
     </Panel>
   );
 }
+
+export default memo(DailyTurnoverChart);

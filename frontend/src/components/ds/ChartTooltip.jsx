@@ -1,3 +1,4 @@
+import { useDisplay } from '../../contexts/DisplayContext';
 import { cn } from '../../lib/utils';
 
 const longDate = new Intl.DateTimeFormat('nb-NO', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -19,6 +20,7 @@ export function formatShortDate(isoDate) {
 
 /** Shared frame for Recharts tooltips. Rows: { label, value, className?, divider? }. */
 export function ChartTooltipFrame({ title, rows, footer }) {
+  const { hidden } = useDisplay();
   return (
     <div className="min-w-[200px] rounded-lg border border-border bg-popover/95 px-3 py-2.5 shadow-popover">
       {title ? <p className="mb-2 text-[11px] font-medium capitalize text-text-secondary">{title}</p> : null}
@@ -32,7 +34,9 @@ export function ChartTooltipFrame({ title, rows, footer }) {
             )}
           >
             <dt className="text-xs text-text-muted">{row.label}</dt>
-            <dd className={cn('text-xs font-medium figure text-text-primary', row.className)}>{row.value}</dd>
+            <dd className={cn('text-xs font-medium figure text-text-primary', row.className)}>
+              {hidden && row.label !== 'Spill' ? '•••' : row.value}
+            </dd>
           </div>
         ))}
       </dl>

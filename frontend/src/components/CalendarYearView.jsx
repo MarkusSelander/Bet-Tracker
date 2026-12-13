@@ -3,6 +3,7 @@ import { betsPath } from '../lib/filters';
 import { formatCurrency, formatPercent } from '../lib/format';
 import { heatLevel, heatStyle, maxAbs, toneTextClass } from '../lib/tone';
 import { cn } from '../lib/utils';
+import CalendarGrid from './CalendarGrid';
 import HeatLegend from './ds/HeatLegend';
 import { Metric, MetricRail } from './ds/Metric';
 import Money from './ds/Money';
@@ -32,7 +33,7 @@ export default function CalendarYearView({ year, model, months, currentMonth, cu
           to={yearPath}
           testId="calendar-year-bets-card"
           value={kpis.bets}
-          hint={`Innsats ${formatCurrency(kpis.stake, currency, 0)}`}
+          hint={<span data-sensitive="">Innsats {formatCurrency(kpis.stake, currency, 0)}</span>}
         />
         <Metric label="Treff" testId="calendar-year-winrate-card" value={formatPercent(kpis.winRate)} />
         <Metric
@@ -60,27 +61,31 @@ export default function CalendarYearView({ year, model, months, currentMonth, cu
         />
       </MetricRail>
 
-      <Panel aria-labelledby="calendar-year-title" className="p-3 sm:p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1">
+      <Panel aria-labelledby="calendar-year-title" className="overflow-hidden p-3 sm:p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-center gap-3 sm:justify-between">
+          <div className="flex w-full items-center justify-between gap-1 sm:w-auto">
             <Button
               data-testid="prev-year-btn"
               variant="ghost"
               size="icon"
-              className="h-8 w-8"
+              className="h-10 w-10 sm:h-8 sm:w-8"
               onClick={() => onYearChange(-1)}
               aria-label="Forrige år"
             >
               <ChevronLeft />
             </Button>
-            <h2 id="calendar-year-title" className="min-w-[80px] text-center text-[17px] font-semibold figure">
+            <h2
+              id="calendar-year-title"
+              aria-live="polite"
+              className="min-w-[80px] text-center text-[17px] font-semibold figure"
+            >
               {year}
             </h2>
             <Button
               data-testid="next-year-btn"
               variant="ghost"
               size="icon"
-              className="h-8 w-8"
+              className="h-10 w-10 sm:h-8 sm:w-8"
               onClick={() => onYearChange(1)}
               aria-label="Neste år"
             >
@@ -90,7 +95,11 @@ export default function CalendarYearView({ year, model, months, currentMonth, cu
           <HeatLegend />
         </div>
 
-        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 sm:gap-2 lg:grid-cols-4">
+        <CalendarGrid
+          key={year}
+          onShift={onYearChange}
+          className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 sm:gap-2 lg:grid-cols-4"
+        >
           {model.months.map((cell) => {
             const isCurrent = cell.month === currentMonth;
             const hasData = cell.count > 0;
@@ -141,7 +150,7 @@ export default function CalendarYearView({ year, model, months, currentMonth, cu
                     </span>
                     <span className="mt-2 block text-[11px] text-text-muted figure">
                       {cell.count} spill{cell.pending > 0 ? ` · ${cell.pending} åpne` : ''} · innsats{' '}
-                      {formatCurrency(cell.stake, currency, 0)}
+                      <span data-money="">{formatCurrency(cell.stake, currency, 0)}</span>
                     </span>
                     {cell.hasSettled ? (
                       <span className="mt-1 flex flex-wrap gap-x-2.5 text-[11px] font-medium figure">
@@ -158,7 +167,7 @@ export default function CalendarYearView({ year, model, months, currentMonth, cu
               </button>
             );
           })}
-        </div>
+        </CalendarGrid>
       </Panel>
     </>
   );

@@ -10,6 +10,7 @@ const SORT_GETTERS = {
   bookie: (bet) => (bet.bookie || '').toLowerCase(),
   stake: (bet) => Number(bet.stake) || 0,
   odds: (bet) => Number(bet.odds) || 0,
+  result: (bet) => (bet.status === 'pending' ? null : Number(bet.result) || 0),
   status: (bet) => bet.status || '',
 };
 
@@ -49,7 +50,7 @@ export function getBetSports(bet) {
     sports.push(value);
   };
   add(bet?.sport);
-  for (const leg of bet?.legs || []) add(leg.sport);
+  for (const leg of bet?.legs || []) add(leg?.sport);
   return sports;
 }
 
@@ -62,7 +63,7 @@ export function getMatchSummary(bet) {
   const extraCount = Math.max(0, totalMatches - 1, parsed.extra, Math.max(0, legs.length - 1));
   return {
     isCombo: combo,
-    prefix: combo ? TICKET_TYPE_LABELS[bet?.ticket_type] || 'Kombi' : null,
+    prefix: combo ? (bet?.ticket_type !== 'single' && TICKET_TYPE_LABELS[bet?.ticket_type]) || 'Kombi' : null,
     primary,
     extraCount,
   };
@@ -70,7 +71,7 @@ export function getMatchSummary(bet) {
 
 export function getSelectionSummary(bet) {
   const legs = Array.isArray(bet?.legs) ? bet.legs : [];
-  const labels = legs.map((leg) => leg.outcome || leg.market || '').filter(Boolean);
+  const labels = legs.map((leg) => leg?.outcome || leg?.market || '').filter(Boolean);
   const primary = labels[0] || bet?.bet || '';
   const knownCount = labels.length || (primary ? 1 : 0);
   const total = Math.max(knownCount, Number(bet?.total_matches) || 0);
@@ -97,30 +98,31 @@ export function computeActiveKpis(bets) {
 
 const byName = new Intl.Collator('nb');
 
-export function sortBets(bets, key, dir = 'desc') {
-  if (!key || !bets?.length) return bets || [];
-  const get = SORT_GETTERS[key] || ((bet) => bet[key]);
-  const mul = dir === 'asc' ? 1 : -1;
-  // Extract labels from combo legs once per ticket, not for every comparison.
-  const entries = bets.map((bet) => ({ bet, value: get(bet) }));
-  entries.sort(({ value: a }, { value: b }) => {
-    if (typeof a === 'number' && typeof b === 'number') return (a - b) * mul;
-    return byName.compare(a, b) * mul;
-  });
-  return entries.map(({ bet }) => bet);
-}
-
-export function nextSortState(currentKey, currentDir, clickedKey) {
-  if (currentKey !== clickedKey) return { key: clickedKey, dir: 'asc' };
-  if (currentDir === 'asc') return { key: clickedKey, dir: 'desc' };
-  if (clickedKey === 'date') return { key: 'date', dir: 'asc' };
-  return { key: 'date', dir: 'desc' };
-}
-
-export function sortTooltip(currentKey, currentDir, columnKey) {
-  if (currentKey !== columnKey) return 'Klikk for å sortere stigende';
-  if (currentDir === 'asc') return 'Klikk for å sortere synkende';
-  return 'Klikk for å tilbakestille sortering';
+// One sort per field. Preserve the import order within ties and leave open results last.
+export function betOrders(bets, key) {
+  const field = SORT_GETTERS[key];
+  const groups = new Map();
+  const missing = [];
+  for (const bet of bets) {
+    const value = field(bet);
+    if (value == null) {
+      missing.push(bet);
+      continue;
+    }
+    if (!groups.has(value)) groups.set(value, []);
+    groups.get(value).push(bet);
+  }
+  const keys = [...groups.keys()];
+  if (typeof keys[0] === 'number') keys.sort((a, b) => a - b);
+  else if (key === 'date') keys.sort();
+  else keys.sort(byName.compare);
+  const asc = [];
+  const desc = [];
+  for (let i = 0; i < keys.length; i++) {
+    asc.push(...groups.get(keys[i]));
+    desc.push(...groups.get(keys[keys.length - 1 - i]));
+  }
+  return { asc: asc.concat(missing), desc: desc.concat(missing) };
 }
 
 export function statusDotClass(status) {

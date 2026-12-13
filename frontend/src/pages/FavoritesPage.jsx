@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, Check, ChevronDown, Plus, Search, Star, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { Badge } from '../components/BetMatchMark';
 import { EmptyState, LoadError, Panel, SectionHeader } from '../components/ds/Section';
 import FixtureBoard from '../components/FixtureBoard';
 import PageHeader from '../components/PageHeader';
@@ -17,11 +18,24 @@ function favoriteId(team) {
   return `${team.kind}-${team.sofascore_id}`;
 }
 
+function FavoriteBadge({ id, name, league = false }) {
+  const type = league ? 'unique-tournament' : 'team';
+  const src = Number.isSafeInteger(id) && id > 0 ? `https://img.sofascore.com/api/v1/${type}/${id}/image` : null;
+  return (
+    <span className={league ? 'size-4 shrink-0' : 'size-5 shrink-0'} aria-hidden="true">
+      <Badge name={name} league={league} src={src} />
+    </span>
+  );
+}
+
 function TeamName({ team }) {
   return (
-    <span className="min-w-0 text-left">
-      <span className="block truncate text-sm font-medium">{team.name}</span>
-      <span className="block text-xs text-text-muted">{SPORT_LABEL[team.sport] || team.sport}</span>
+    <span className="flex min-w-0 items-center gap-2.5 text-left">
+      <FavoriteBadge name={team.name} id={team.kind === 'team' ? team.sofascore_id : null} />
+      <span className="min-w-0">
+        <span className="block truncate text-sm font-medium">{team.name}</span>
+        <span className="block text-xs text-text-muted">{SPORT_LABEL[team.sport] || team.sport}</span>
+      </span>
     </span>
   );
 }
@@ -136,10 +150,22 @@ function Today() {
                         time.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' })
                       )}
                     </span>
-                    <span className="min-w-0">
-                      <span className="block truncate">{match.home}</span>
-                      <span className="block truncate">{match.away}</span>
-                      <span className="block truncate text-xs text-text-muted">{match.tournament}</span>
+                    <span className="grid min-w-0 gap-1">
+                      {['home', 'away'].map((side) => (
+                        <span key={side} className="flex min-w-0 items-center gap-2">
+                          <FavoriteBadge
+                            name={match[side]}
+                            id={match.sport === 'football' ? match[`${side}_id`] : null}
+                          />
+                          <span className="truncate">{match[side]}</span>
+                        </span>
+                      ))}
+                      {match.tournament && (
+                        <span className="flex min-w-0 items-center gap-2.5 pl-0.5 text-xs text-text-muted">
+                          <FavoriteBadge league id={match.tournament_id} />
+                          <span className="truncate">{match.tournament}</span>
+                        </span>
+                      )}
                     </span>
                     {(match.home_score != null || match.away_score != null) && (
                       <span className="font-medium figure">

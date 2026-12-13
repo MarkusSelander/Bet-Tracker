@@ -1,0 +1,70 @@
+.bet-item {
+  container-type: inline-size;
+}
+
+.bet-body {
+  @apply relative grid items-center gap-x-3 gap-y-3 px-4 py-3;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'match match'
+    'stake result';
+}
+
+.bet-match {
+  grid-area: match;
+}
+
+.bet-stake {
+  grid-area: stake;
+}
+
+.bet-result {
+  grid-area: result;
+}
+
+.bet-expand {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 240ms var(--ease-out),
+    opacity 180ms ease;
+}
+
+.bet-expand[aria-hidden='false'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+@container (max-width: 579px) {
+  .bet-stake {
+    @apply flex flex-wrap items-center gap-x-3 gap-y-0.5;
+  }
+  .bet-stake > :first-child {
+    @apply w-full;
+  }
+}
+
+@container (min-width: 580px) {
+  .bet-body {
+    grid-template-columns: minmax(0, 1fr) auto minmax(7.5rem, auto);
+    grid-template-areas: 'match stake result';
+    @apply gap-x-6 px-5 py-4;
+  }
+}
+
+@container (min-width: 780px) {
+  .bet-stake {
+    @apply grid items-center gap-x-6 text-right;
+    grid-template-columns: 5.5rem 4rem minmax(6rem, auto);
+  }
+  .bet-stake > :first-child {
+    @apply col-start-3 row-start-1;
+  }
+  .bet-stake > :nth-child(2) {
+    @apply col-start-2 row-start-1;
+  }
+  .bet-stake > :last-child {
+    @apply col-start-1 row-start-1 justify-self-start;
+  }
+}

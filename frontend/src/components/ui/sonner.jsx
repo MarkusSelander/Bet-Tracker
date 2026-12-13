@@ -1,9 +1,11 @@
 import { Toaster as Sonner, toast } from 'sonner';
+import { useDisplay } from '../../contexts/DisplayContext';
 
 const Toaster = ({ ...props }) => {
+  const { theme } = useDisplay();
   return (
     <Sonner
-      theme="dark"
+      theme={theme}
       className="toaster group"
       style={{ zIndex: 10000 }}
       toastOptions={{

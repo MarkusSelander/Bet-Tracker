@@ -23,7 +23,7 @@ def _event(event_id, home_id, away_id, day, sport="football", score=None, status
         "awayScore": away_score,
         "tournament": {
             "name": "Cup",
-            "uniqueTournament": {"name": "Eliteserien" if sport == "football" else "ATP"},
+            "uniqueTournament": {"id": 103, "name": "Eliteserien" if sport == "football" else "ATP"},
             "category": {"sport": {"slug": sport}},
         },
     }
@@ -82,6 +82,7 @@ def test_today_matches_merges_next_and_live_for_favorite_ids():
     matches = today_matches(favorites, next_payloads, live_payloads, TODAY)
     assert [row["id"] for row in matches] == [1, 4]
     brann = matches[0]
+    assert (brann["home_id"], brann["away_id"], brann["tournament_id"]) == (11, 99, 103)
     assert brann["home_score"] == 2
     assert brann["away_score"] == 0
     assert brann["sport"] == "football"

@@ -1,0 +1,72 @@
+:root[data-theme='light'] {
+  color-scheme: light;
+  --background: 243 246 245;
+  --sunken: 234 240 237;
+  --surface: 255 255 255;
+  --surface-2: 249 251 250;
+  --elevated: 226 235 230;
+  --overlay: 213 225 218;
+  --border: 195 209 202;
+  --hairline: 212 223 217;
+  --text-primary: 14 34 29;
+  --text-secondary: 57 80 74;
+  --text-muted: 81 104 96;
+  --primary: 0 117 82;
+  --primary-strong: 0 97 67;
+  --destructive: 181 44 64;
+  --destructive-strong: 143 33 47;
+  --accent: 38 95 185;
+  --warning: 151 85 8;
+  --foreground: var(--text-primary);
+  --muted: var(--elevated);
+  --muted-foreground: var(--text-secondary);
+  --input: var(--border);
+  --ring: var(--primary);
+  --popover: var(--surface);
+  --popover-foreground: var(--text-primary);
+  --primary-foreground: 255 255 255;
+}
+
+[data-theme='light'] .brand-lockup img {
+  filter: brightness(0.53);
+}
+
+[data-theme='light'] .login-cover {
+  --primary-strong: 108 234 196;
+  color: white;
+}
+
+[data-theme='light'] .login-cover .brand-lockup img {
+  filter: none;
+}
+
+[data-theme='light'] .toaster [data-sonner-toast],
+[data-theme='light'] .shadow-popover {
+  box-shadow:
+    0 16px 44px -12px rgb(18 46 36 / 0.22),
+    0 0 0 1px rgb(18 46 36 / 0.08);
+}
+
+/* Mixed labels and chart axes can also contain formatted amounts outside Money. */
+[data-hide-amounts] :is([data-money], [data-sensitive]) {
+  visibility: hidden;
+  position: relative;
+  user-select: none;
+}
+
+[data-hide-amounts] :is([data-money], [data-sensitive])::after {
+  content: '•••';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-items: center;
+  visibility: visible;
+  color: rgb(var(--text-muted));
+  letter-spacing: 0.08em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+[data-hide-amounts] .recharts-yAxis .recharts-cartesian-axis-ticks {
+  display: none;
+}

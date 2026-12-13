@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
 import BetSummary from '../components/BetSummary';
 import BetTicketDialog from '../components/BetTicketDialog';
+import CalendarGrid from '../components/CalendarGrid';
 import CalendarYearView from '../components/CalendarYearView';
 import { formatLongDate as formatDayHeading } from '../components/ds/ChartTooltip';
 import HeatLegend from '../components/ds/HeatLegend';
@@ -13,6 +14,7 @@ import Segmented from '../components/ds/Segmented';
 import StatusBadge from '../components/ds/StatusBadge';
 import PageHeader from '../components/PageHeader';
 import { Button } from '../components/ui/button';
+import { useDisplay } from '../contexts/DisplayContext';
 import { needsFullTicketBet } from '../lib/betTicket';
 import {
   buildCalendarModel,
@@ -88,12 +90,13 @@ function ActivityPips({ won, lost, pending }) {
 }
 
 function DayCell({ cell, max, isToday, isSelected, isFuture, currency, onSelect, onKeyDown }) {
+  const { hidden } = useDisplay();
   const hasData = cell.bets > 0;
   const settled = hasData && cell.hasSettled;
   const level = settled ? heatLevel(cell.profit, max) : 0;
   const style = settled ? heatStyle(cell.profit, max) : undefined;
   const pendingOnly = hasData && !cell.hasSettled;
-  const dayResult = settled ? formatSignedCurrency(cell.profit, currency, 0) : 'åpne spill';
+  const dayResult = settled ? (hidden ? 'beløp skjult' : formatSignedCurrency(cell.profit, currency, 0)) : 'åpne spill';
   const label = hasData
     ? `${formatDayHeading(cell.date)}: ${dayResult}, ${cell.bets} spill`
     : `${formatDayHeading(cell.date)}: ingen spill`;
@@ -141,7 +144,7 @@ function DayCell({ cell, max, isToday, isSelected, isFuture, currency, onSelect,
                 toneTextClass(cell.profit, level > 0.55)
               )}
             >
-              <span aria-hidden="true" className="sm:hidden">
+              <span aria-hidden="true" data-money="" className="sm:hidden">
                 {cell.profit > 0 ? '+' : ''}
                 {formatAxisAmount(cell.profit, currency).split(' ')[0]}
               </span>
@@ -412,14 +415,17 @@ export default function CalendarPage() {
       </MetricRail>
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
-        <Panel aria-labelledby="calendar-month-title" className="h-fit self-start p-3 sm:p-5 xl:col-span-8">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-1">
+        <Panel
+          aria-labelledby="calendar-month-title"
+          className="h-fit self-start overflow-hidden p-3 sm:p-5 xl:col-span-8"
+        >
+          <div className="mb-4 flex flex-wrap items-center justify-center gap-3 sm:justify-between">
+            <div className="flex w-full items-center justify-between gap-1 sm:w-auto">
               <Button
                 data-testid="prev-month-btn"
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8"
+                className="h-10 w-10 sm:h-8 sm:w-8"
                 onClick={() => goMonth(-1)}
                 aria-label="Forrige måned"
               >
@@ -436,7 +442,7 @@ export default function CalendarPage() {
                 data-testid="next-month-btn"
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8"
+                className="h-10 w-10 sm:h-8 sm:w-8"
                 onClick={() => goMonth(1)}
                 aria-label="Neste måned"
               >
@@ -455,9 +461,10 @@ export default function CalendarPage() {
             <div className="eyebrow hidden text-center md:block">Uke</div>
           </div>
 
-          <div
+          <CalendarGrid
             key={dateFrom}
             ref={gridRef}
+            onShift={goMonth}
             className="calendar-grid space-y-1 sm:space-y-1.5"
             role="group"
             aria-label="Dager i måneden"
@@ -489,7 +496,7 @@ export default function CalendarPage() {
                 <WeekCell week={row.week} weekNumber={row.weekNumber} max={weekMax} currency={currency} />
               </div>
             ))}
-          </div>
+          </CalendarGrid>
           <p className="mt-3 hidden text-[11px] text-text-muted sm:block">
             Bruk piltastene for å flytte mellom dagene. Fargestyrken viser hvor stort resultatet er.
           </p>

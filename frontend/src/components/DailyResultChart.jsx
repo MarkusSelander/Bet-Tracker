@@ -1,5 +1,5 @@
 import { BarChart3 } from 'lucide-react';
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import {
   Bar,
   BarChart,
@@ -86,7 +86,7 @@ function DailyTooltip({ active, payload, currency }) {
   );
 }
 
-export default function DailyResultChart({ data, currency, truncated, onDateSelect }) {
+function DailyResultChart({ data, currency, truncated, onDateSelect }) {
   const rows = useMemo(() => data || [], [data]);
   const reducedMotion = useReducedMotion();
 
@@ -203,3 +203,5 @@ export default function DailyResultChart({ data, currency, truncated, onDateSele
     </Panel>
   );
 }
+
+export default memo(DailyResultChart);

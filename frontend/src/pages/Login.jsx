@@ -39,7 +39,7 @@ function FormError({ message }) {
   return (
     <div
       role="alert"
-      className="flex items-start gap-2 rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300"
+      className="flex items-start gap-2 rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-destructive"
     >
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
       <span>{message}</span>
@@ -110,7 +110,7 @@ export default function Login() {
 
   return (
     <main className="grid min-h-[100svh] grid-rows-[minmax(240px,43svh)_1fr] md:grid-cols-[53fr_47fr] md:grid-rows-1">
-      <div className="relative isolate flex flex-col justify-between overflow-hidden bg-sunken p-6 sm:p-10 lg:p-14 xl:p-16">
+      <div className="login-cover relative isolate flex flex-col justify-between overflow-hidden bg-sunken p-6 sm:p-10 lg:p-14 xl:p-16">
         <img
           src={`${process.env.PUBLIC_URL}/pitch.webp`}
           fetchPriority="high"
@@ -149,7 +149,7 @@ export default function Login() {
               type="submit"
               disabled={submitting || !configured}
               aria-busy={submitting}
-              className="mb-4 mt-8 h-12 w-full gap-3 bg-white text-[15px] font-semibold text-background shadow-none hover:bg-white/90 [&_svg]:size-[18px]"
+              className="mb-4 mt-8 h-12 w-full gap-3 border border-border bg-white text-[15px] font-semibold text-[#0b0f0f] shadow-none hover:bg-white/90 [&_svg]:size-[18px]"
             >
               {submitting ? <Loader2 className="animate-spin" /> : <GoogleMark />}
               {submitting ? 'Logger inn...' : 'Fortsett med Google'}

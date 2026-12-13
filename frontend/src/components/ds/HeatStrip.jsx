@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { useDisplay } from '../../contexts/DisplayContext';
 import { eachDay } from '../../lib/calendar';
 import { calendarPath } from '../../lib/filters';
 import { formatSignedCurrency } from '../../lib/format';
@@ -10,6 +11,7 @@ import { formatLongDate, formatShortDate } from './ChartTooltip';
 
 function DailySummary({ byDate, currency, up, down, empty }) {
   const date = usePreviewDate();
+  const { hidden } = useDisplay();
   if (date) {
     const row = byDate[date];
     return (
@@ -19,7 +21,7 @@ function DailySummary({ byDate, currency, up, down, empty }) {
         {row?.bets ? (
           <span className="whitespace-nowrap">
             <span className={row.daily_pl > 0 ? 'text-primary' : row.daily_pl < 0 ? 'text-destructive' : ''}>
-              {formatSignedCurrency(row.daily_pl, currency)}
+              {hidden ? '•••' : formatSignedCurrency(row.daily_pl, currency)}
             </span>
             <span className="text-text-muted"> · {row.bets} spill</span>
           </span>
@@ -47,6 +49,7 @@ function DailySummary({ byDate, currency, up, down, empty }) {
  */
 export default function HeatStrip({ from, to, rows, currency, todayKey }) {
   const onPreview = useSetPreviewDate();
+  const { hidden } = useDisplay();
   const byDate = useMemo(() => {
     const map = {};
     (rows || []).forEach((row) => {
@@ -106,7 +109,7 @@ export default function HeatStrip({ from, to, rows, currency, todayKey }) {
           const heat = heatStyle(value, max, { floor: 0.12, ceil: 0.35 });
           const isToday = date === todayKey;
           const label = row?.bets
-            ? `${formatLongDate(date)}: ${formatSignedCurrency(value, currency)}, ${row.bets} spill`
+            ? `${formatLongDate(date)}: ${hidden ? 'skjult resultat' : formatSignedCurrency(value, currency)}, ${row.bets} spill`
             : `${formatLongDate(date)}: ingen spill`;
           return (
             <Link

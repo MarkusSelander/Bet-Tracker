@@ -1,7 +1,21 @@
-import { ArrowUpRight, FileDown, Landmark, Target, TrendingDown, Trophy } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ArrowUpRight,
+  ChartNoAxesCombined,
+  Grid2X2,
+  Landmark,
+  Target,
+  TrendingDown,
+  Trophy,
+  Wallet,
+} from 'lucide-react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
-import { toast } from 'sonner';
+import AnalysisReports from '../components/analytics/AnalysisReports';
+import Bankroll from '../components/analytics/Bankroll';
+import ResultMap from '../components/analytics/ResultMap';
 import DailyResultChart from '../components/DailyResultChart';
 import DailyTurnoverChart from '../components/DailyTurnoverChart';
 import { SplitBar, ZeroMeter } from '../components/ds/Metric';
@@ -11,12 +25,12 @@ import { LoadError, Panel, SectionHeader, TextLink } from '../components/ds/Sect
 import Segmented from '../components/ds/Segmented';
 import PageHeader from '../components/PageHeader';
 import PerformanceChart, { PerformanceLegend } from '../components/PerformanceChart';
-import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
+import { settledBets } from '../lib/analytics';
 import { betsPath, calendarPath, chartQuery, parseFilters, pickInsight, toSearch } from '../lib/filters';
-import { formatCurrency, formatPercent } from '../lib/format';
+import { formatPercent } from '../lib/format';
 import { useAnalyticsSummary } from '../lib/queries';
 import { curveSummary, maxAbs, toneTextClass } from '../lib/tone';
 import { cn } from '../lib/utils';
@@ -40,6 +54,16 @@ const PERIOD_TITLES = {
 const CHART_TYPES = [
   { value: 'line', label: 'Linje' },
   { value: 'bar', label: 'Søyle' },
+];
+const VIEWS = [
+  { value: 'result', label: 'Resultat', icon: ChartNoAxesCombined },
+  { value: 'map', label: 'Resultatkart', icon: Grid2X2 },
+  { value: 'bankroll', label: 'Bankroll', icon: Wallet },
+];
+const SELECTS = [
+  { field: 'sport', label: 'Sport', all: 'Alle sporter' },
+  { field: 'bookie', label: 'Bookmaker', all: 'Alle bookier' },
+  { field: 'tipster', label: 'Tipster', all: 'Alle tipstere' },
 ];
 const BREAKDOWNS = [
   { value: 'sport', label: 'Sport', key: 'sports', empty: 'Ingen sportdata', filter: 'sport' },
@@ -123,90 +147,100 @@ function Insight({ to, icon: Icon, label, name, value, tone, testId }) {
 }
 
 function BreakdownTable({ nameHeader, rows, empty, currency, rowTo }) {
-  const sorted = [...rows].sort((a, b) => (b.profit_loss || 0) - (a.profit_loss || 0));
+  const [sort, setSort] = useState({ field: 'profit_loss', descending: true });
+  const sorted = useMemo(
+    () =>
+      [...rows].sort((a, b) => {
+        const delta =
+          sort.field === 'name'
+            ? a.name.localeCompare(b.name, 'nb-NO', { numeric: true })
+            : a[sort.field] - b[sort.field];
+        return sort.descending ? -delta : delta;
+      }),
+    [rows, sort]
+  );
   const roiMax = Math.max(10, maxAbs(sorted.map((row) => row.roi)));
+  const columns = [
+    ['name', nameHeader, 'text-left'],
+    ['bets', 'Spill', 'hidden sm:table-cell'],
+    ['win_rate', 'Treff %', 'hidden sm:table-cell'],
+    ['stake', 'Innsats', 'hidden sm:table-cell'],
+    ['profit_loss', 'Resultat'],
+    ['roi', 'ROI', 'sm:w-[24%]'],
+  ];
+
+  if (!rows.length) return <p className="py-12 text-center text-[13px] text-text-muted">{empty}</p>;
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[640px]">
+      <table className="w-full text-right text-[13px]">
         <thead>
-          <tr className="border-b border-hairline bg-sunken/60 text-left">
-            <th scope="col" className="eyebrow px-5 py-2.5 font-medium">
-              {nameHeader}
-            </th>
-            <th scope="col" className="eyebrow px-3 py-2.5 text-right font-medium">
-              Spill
-            </th>
-            <th scope="col" className="eyebrow px-3 py-2.5 text-right font-medium">
-              Treff %
-            </th>
-            <th scope="col" className="eyebrow px-3 py-2.5 text-right font-medium">
-              Innsats
-            </th>
-            <th scope="col" className="eyebrow px-3 py-2.5 text-right font-medium">
-              Resultat
-            </th>
-            <th scope="col" className="eyebrow w-[30%] px-5 py-2.5 font-medium">
-              ROI
-            </th>
+          <tr className="border-b border-hairline bg-sunken/60">
+            {columns.map(([field, label, classes]) => {
+              const active = sort.field === field;
+              const Icon = active ? (sort.descending ? ArrowDown : ArrowUp) : ArrowUpDown;
+              return (
+                <th
+                  key={field}
+                  scope="col"
+                  aria-sort={active ? (sort.descending ? 'descending' : 'ascending') : 'none'}
+                  className={cn('px-2 first:pl-3 last:pr-3 sm:px-3 sm:first:pl-5 sm:last:pr-5', classes)}
+                >
+                  <button
+                    type="button"
+                    className={cn(
+                      'eyebrow inline-flex min-h-10 items-center gap-1 hover:text-text-primary',
+                      active && 'text-primary'
+                    )}
+                    onClick={() => setSort({ field, descending: active ? !sort.descending : field !== 'name' })}
+                  >
+                    {label}
+                    <Icon className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody className="divide-y divide-hairline">
-          {sorted.length === 0 ? (
-            <tr>
-              <td colSpan="6" className="py-12 text-center text-[13px] text-text-muted">
-                {empty}
+          {sorted.map((row) => (
+            <tr key={row.name} className="figure hover:bg-elevated/40">
+              <th scope="row" className="max-w-40 break-words py-3 pl-3 pr-1 text-left font-medium sm:max-w-xs sm:pl-5">
+                <Link
+                  to={rowTo(row)}
+                  className="rounded-sm text-text-primary underline-offset-4 hover:text-primary hover:underline"
+                >
+                  {row.name}
+                </Link>
+                <span className="mt-1 block text-xs font-normal text-text-muted sm:hidden">
+                  {row.bets} spill · {formatPercent(row.win_rate || 0)} treff
+                </span>
+              </th>
+              <td className="hidden px-3 text-text-secondary sm:table-cell">{row.bets}</td>
+              <td className="hidden whitespace-nowrap px-3 text-text-secondary sm:table-cell">
+                {formatPercent(row.win_rate || 0)}
+              </td>
+              <td className="hidden px-3 sm:table-cell">
+                <Money value={row.stake} currency={currency} />
+              </td>
+              <td className="px-2 font-medium sm:px-3">
+                <Money value={row.profit_loss} currency={currency} signed />
+                <span className="mt-1 block text-xs font-normal text-text-muted sm:hidden">
+                  Av <Money value={row.stake} currency={currency} tone="none" />
+                </span>
+              </td>
+              <td className="whitespace-nowrap pl-1 pr-3 sm:pl-3 sm:pr-5">
+                <span className="flex items-center justify-end gap-3">
+                  <span className="hidden flex-1 sm:block sm:[&>span]:mt-0">
+                    <ZeroMeter value={row.roi} max={roiMax} label={`ROI ${formatPercent(row.roi)}`} />
+                  </span>
+                  <span className={cn('font-medium sm:min-w-16', toneTextClass(row.roi))}>
+                    {formatPercent(row.roi, 1, { signed: true })}
+                  </span>
+                </span>
               </td>
             </tr>
-          ) : (
-            sorted.map((row) => {
-              const roi = row.roi || 0;
-              const width = Math.min(1, Math.abs(roi) / roiMax) * 50;
-              return (
-                <tr key={row.name} className="transition-colors hover:bg-elevated/40">
-                  <td className="px-5 py-2.5 text-[13px] font-medium">
-                    {rowTo ? (
-                      <Link
-                        to={rowTo(row)}
-                        className="rounded-sm text-text-primary underline-offset-4 hover:text-primary hover:underline"
-                      >
-                        {row.name}
-                      </Link>
-                    ) : (
-                      row.name
-                    )}
-                  </td>
-                  <td className="px-3 py-2.5 text-right text-[13px] text-text-secondary figure">{row.bets}</td>
-                  <td className="px-3 py-2.5 text-right text-[13px] text-text-secondary figure">
-                    {formatPercent(row.win_rate || 0)}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-right text-[13px]">
-                    <Money value={row.stake} currency={currency} digits={0} />
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-right text-[13px] font-medium">
-                    <Money value={row.profit_loss} currency={currency} signed />
-                  </td>
-                  <td className="px-5 py-2.5">
-                    <span className="flex items-center gap-3">
-                      <span className="relative h-1.5 flex-1 rounded-full bg-elevated" aria-hidden="true">
-                        <span className="absolute left-1/2 top-[-2px] h-[10px] w-px bg-text-muted/50" />
-                        <span
-                          className={cn(
-                            'absolute top-0 h-full rounded-full',
-                            roi >= 0 ? 'left-1/2 bg-primary' : 'right-1/2 bg-destructive'
-                          )}
-                          style={{ width: `${width}%` }}
-                        />
-                      </span>
-                      <span className={cn('w-16 text-right text-[13px] font-medium figure', toneTextClass(roi))}>
-                        {formatPercent(roi, 1, { signed: true })}
-                      </span>
-                    </span>
-                  </td>
-                </tr>
-              );
-            })
-          )}
+          ))}
         </tbody>
       </table>
     </div>
@@ -232,9 +266,11 @@ export default function AnalyticsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = parseFilters(searchParams);
   const [chartType, setChartType] = useState('line');
+  const [view, setView] = useState('result');
   const currency = user?.currency || 'NOK';
   const period = filters.period || 'all';
-  const summarySearch = chartQuery(filters);
+  const unbounded = period === 'custom' && !filters.from && !filters.to;
+  const summarySearch = chartQuery(unbounded ? { ...filters, period: 'all' } : filters);
   const {
     data: summary,
     isPending,
@@ -246,31 +282,25 @@ export default function AnalyticsPage() {
   const stats = summary?.stats && !Array.isArray(summary.stats) ? summary.stats : null;
   const chartData = useMemo(() => asRows(summary?.chart), [summary]);
   const curve = useMemo(() => curveSummary(chartData), [chartData]);
-  const sportStats = asRows(summary?.sports);
-  const leagueStats = asRows(summary?.leagues);
-  const oddsRangeStats = asRows(summary?.odds_range);
-  const bookieStats = asRows(summary?.bookmakers);
-  const tipsterStats = asRows(summary?.tipsters);
-  const ticketTypeStats = asRows(summary?.ticket_types);
-  const sportOptions = uniqueNames(summary?.sport_options, filters.sport);
-  const bookieOptions = uniqueNames(summary?.bookie_options, filters.bookie);
-  const tipsterOptions = uniqueNames(summary?.tipster_options, filters.tipster);
+  const dailyData = useMemo(() => chartData.slice(-40), [chartData]);
   const spillPath = betsPath(filters);
-  const streakPath = betsPath({ ...filters, period: '', from: '', to: '' });
 
   const patchFilters = (patch) => {
     const next = { ...filters, ...patch };
-    if (patch.period && patch.period !== 'custom') {
+    if ('period' in patch && patch.period !== 'custom') {
       next.from = '';
       next.to = '';
     }
     setSearchParams(toSearch(next), { replace: true });
   };
 
-  const goToDate = (date) => {
-    if (!date) return;
-    navigate(calendarPath({ date, month: String(date).slice(0, 7) }));
-  };
+  const goToDate = useCallback(
+    (date) => {
+      if (!date) return;
+      navigate(calendarPath({ date, month: String(date).slice(0, 7) }));
+    },
+    [navigate]
+  );
 
   if (isPending && !summary) return <AnalyticsSkeleton />;
 
@@ -278,42 +308,12 @@ export default function AnalyticsPage() {
   const outcomes = outcomeItems(stats);
   const pl = stats?.total_profit_loss || 0;
   const roi = stats?.roi || 0;
-  const avgStake = (stats?.total_stake || 0) / (stats?.total_bets || 1);
-  const dailyData = chartData.length > 40 ? chartData.slice(-40) : chartData;
-  const bestSport = pickInsight(sportStats, 'best');
-  const worstOdds = pickInsight(oddsRangeStats, 'worst');
-  const bestBookie = pickInsight(bookieStats, 'best');
+  const settled = settledBets(stats);
+  const avgStake = settled ? (stats?.total_stake || 0) / settled : 0;
+  const bestSport = pickInsight(asRows(summary?.sports), 'best');
+  const worstOdds = pickInsight(asRows(summary?.odds_range), 'worst');
+  const bestBookie = pickInsight(asRows(summary?.bookmakers), 'best');
   const streakType = stats?.current_streak_type;
-  const breakdownRows = {
-    sports: sportStats,
-    leagues: leagueStats,
-    odds_range: oddsRangeStats,
-    bookmakers: bookieStats,
-    tipsters: tipsterStats,
-    ticket_types: ticketTypeStats,
-  };
-
-  const exportPdf = async () => {
-    try {
-      const { exportAnalyticsToPDF } = await import('../utils/pdfExport');
-      await exportAnalyticsToPDF(stats, currency, {
-        chartData,
-        sportStats,
-        leagueStats,
-        oddsRangeStats,
-        bookieStats,
-        tipsterStats,
-        ticketTypeStats,
-        periodLabel: periodLabel(filters),
-        sportLabel: filters.sport || 'Alle sporter',
-        userName: user?.name,
-      });
-      toast.success('PDF eksportert');
-    } catch (error) {
-      console.error('PDF export error:', error);
-      toast.error('Kunne ikke eksportere PDF');
-    }
-  };
 
   return (
     <div className="space-y-6">
@@ -321,15 +321,14 @@ export default function AnalyticsPage() {
         title="Analyse"
         testId="analytics-title"
         action={
-          <Button
-            variant="secondary"
+          <AnalysisReports
+            summary={summary}
+            filters={filters}
             disabled={isPlaceholderData}
-            onClick={exportPdf}
-            data-testid="export-analytics-pdf-btn"
-          >
-            <FileDown />
-            Eksporter PDF
-          </Button>
+            currency={currency}
+            userName={user?.name}
+            periodLabel={periodLabel(filters)}
+          />
         }
       />
 
@@ -340,72 +339,33 @@ export default function AnalyticsPage() {
             className="max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:px-1"
             options={PERIODS.map((item) => ({ ...item, testId: `analytics-period-${item.value}` }))}
             value={period}
-            onChange={(value) => patchFilters({ period: value === 'all' ? '' : value })}
+            onChange={(value) => patchFilters({ period: value })}
           />
           <span className="mx-1 hidden h-5 w-px bg-hairline md:block" aria-hidden="true" />
-          <Select
-            value={filters.sport || 'all'}
-            onValueChange={(value) => patchFilters({ sport: value === 'all' ? '' : value })}
-          >
-            <SelectTrigger
-              className="h-9 w-auto max-w-full min-w-[136px] max-sm:flex-1 data-[active=true]:border-primary/40 data-[active=true]:bg-primary/[0.06]"
-              data-active={Boolean(filters.sport)}
-              aria-label="Sport"
-              data-testid="analytics-sport-filter"
+          {SELECTS.map(({ field, label, all }) => (
+            <Select
+              key={field}
+              value={filters[field] || 'all'}
+              onValueChange={(value) => patchFilters({ [field]: value === 'all' ? '' : value })}
             >
-              <SelectValue placeholder="Sport" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Alle sporter</SelectItem>
-              {sportOptions.map((sport) => (
-                <SelectItem key={sport} value={sport}>
-                  {sport}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={filters.bookie || 'all'}
-            onValueChange={(value) => patchFilters({ bookie: value === 'all' ? '' : value })}
-          >
-            <SelectTrigger
-              className="h-9 w-auto max-w-full min-w-[136px] max-sm:flex-1 data-[active=true]:border-primary/40 data-[active=true]:bg-primary/[0.06]"
-              data-active={Boolean(filters.bookie)}
-              aria-label="Bookmaker"
-              data-testid="analytics-bookie-filter"
-            >
-              <SelectValue placeholder="Bookie" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Alle bookier</SelectItem>
-              {bookieOptions.map((bookie) => (
-                <SelectItem key={bookie} value={bookie}>
-                  {bookie}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={filters.tipster || 'all'}
-            onValueChange={(value) => patchFilters({ tipster: value === 'all' ? '' : value })}
-          >
-            <SelectTrigger
-              className="h-9 w-auto max-w-full min-w-[136px] max-sm:flex-1 data-[active=true]:border-primary/40 data-[active=true]:bg-primary/[0.06]"
-              data-active={Boolean(filters.tipster)}
-              aria-label="Tipster"
-              data-testid="analytics-tipster-filter"
-            >
-              <SelectValue placeholder="Tipster" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Alle tipstere</SelectItem>
-              {tipsterOptions.map((tipster) => (
-                <SelectItem key={tipster} value={tipster}>
-                  {tipster}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+              <SelectTrigger
+                className="h-9 w-auto max-w-full min-w-[136px] max-sm:flex-1 data-[active=true]:border-primary/40 data-[active=true]:bg-primary/[0.06]"
+                data-active={Boolean(filters[field])}
+                aria-label={label}
+                data-testid={`analytics-${field}-filter`}
+              >
+                <SelectValue placeholder={label} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{all}</SelectItem>
+                {uniqueNames(summary?.[`${field}_options`], filters[field]).map((name) => (
+                  <SelectItem key={name} value={name}>
+                    {name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ))}
 
           <div className="ml-auto flex items-center gap-4">
             <p className="text-[13px] text-text-secondary" aria-live="polite">
@@ -431,12 +391,14 @@ export default function AnalyticsPage() {
           <div className="grid max-w-xl animate-fade-in grid-cols-1 gap-3 sm:grid-cols-2">
             <Input
               type="date"
+              max={filters.to || undefined}
               value={filters.from}
               onChange={(event) => patchFilters({ period: 'custom', from: event.target.value })}
               aria-label="Fra dato"
             />
             <Input
               type="date"
+              min={filters.from || undefined}
               value={filters.to}
               onChange={(event) => patchFilters({ period: 'custom', to: event.target.value })}
               aria-label="Til dato"
@@ -481,69 +443,99 @@ export default function AnalyticsPage() {
         </div>
       ) : null}
 
-      <Panel aria-labelledby="curve-title" className="grid overflow-hidden lg:grid-cols-12">
+      <Panel
+        aria-label="Utvikling i utvalget"
+        aria-busy={isPlaceholderData}
+        className="grid overflow-hidden lg:grid-cols-12"
+      >
         <div className="min-w-0 lg:col-span-8">
-          <div className="flex flex-wrap items-start justify-between gap-4 p-5 sm:p-6">
-            <div className="min-w-0">
-              <p id="curve-title" className="eyebrow">
-                Akkumulert resultat · {periodLabel(filters)}
-              </p>
-              <Link
-                to={spillPath}
-                data-testid="analytics-kpi-result"
-                className="mt-3 inline-block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
-              >
-                <Money
-                  value={pl}
-                  currency={currency}
-                  signed
-                  className="font-heading text-[40px] font-semibold leading-none tracking-[-0.04em] sm:text-[48px]"
-                  unitClassName="ml-2 text-[0.36em] tracking-normal"
-                  fractionClassName="text-[0.55em] tracking-normal"
-                />
-              </Link>
-              <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-xs">
-                <div className="flex items-baseline gap-2">
-                  <dt className="text-text-muted">Topp</dt>
-                  <dd className="font-medium">
-                    <Money value={curve.peak} currency={currency} digits={0} signed />
-                  </dd>
-                </div>
-                <div className="flex items-baseline gap-2">
-                  <dt className="text-text-muted">Bunn</dt>
-                  <dd className="font-medium">
-                    <Money value={curve.trough} currency={currency} digits={0} signed />
-                  </dd>
-                </div>
-                <div className="flex items-baseline gap-2">
-                  <dt className="text-text-muted">Største fall fra topp</dt>
-                  <dd className="font-medium">
-                    <Money value={curve.maxDrawdown} currency={currency} digits={0} signed />
-                  </dd>
-                </div>
-              </dl>
-            </div>
-            <Segmented label="Graftype" size="sm" options={CHART_TYPES} value={chartType} onChange={setChartType} />
-          </div>
-
-          <div className="px-2 sm:px-3">
-            <PerformanceChart
-              data={chartData}
-              currency={currency}
-              mode={chartType}
-              height={320}
-              onDateSelect={goToDate}
-              testId="analytics-performance-chart"
-              emptyText="Ingen spill i utvalget"
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline p-3 sm:px-5">
+            <Segmented
+              label="Analysevisning"
+              options={VIEWS}
+              value={view}
+              onChange={setView}
+              className="max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:px-1 max-sm:[&_svg]:hidden"
             />
-          </div>
-          <div className="px-5 pb-5 pt-3 sm:px-6">
-            {chartType === 'line' ? (
-              <PerformanceLegend showDrawdown={curve.maxDrawdown < 0} />
-            ) : (
-              <p className="text-[11px] text-text-muted">Akkumulert resultat per dag med spill</p>
+            {view === 'result' && (
+              <Segmented label="Graftype" size="sm" options={CHART_TYPES} value={chartType} onChange={setChartType} />
             )}
           </div>
+          {view === 'map' ? (
+            <ResultMap data={chartData} currency={currency} filters={filters} />
+          ) : view === 'bankroll' ? (
+            <Bankroll
+              key={user?.user_id}
+              data={chartData}
+              currency={currency}
+              userId={user?.user_id}
+              onDateSelect={goToDate}
+            />
+          ) : (
+            <>
+              <div className="flex flex-wrap items-start justify-between gap-4 p-5 sm:p-6">
+                <div className="min-w-0">
+                  <p id="curve-title" className="eyebrow">
+                    Akkumulert resultat · {periodLabel(filters)}
+                  </p>
+                  <Link
+                    to={spillPath}
+                    data-testid="analytics-kpi-result"
+                    className="result-total mt-3 inline-block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                  >
+                    <Money
+                      key={pl}
+                      value={pl}
+                      currency={currency}
+                      signed
+                      className="font-heading text-[clamp(1.6rem,7.6vw,3rem)] font-semibold leading-none tracking-[-0.04em]"
+                      unitClassName="ml-2 text-[0.36em] tracking-normal"
+                      fractionClassName="text-[0.55em] tracking-normal"
+                    />
+                  </Link>
+                  <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-xs">
+                    <div className="flex items-baseline gap-2">
+                      <dt className="text-text-muted">Topp</dt>
+                      <dd className="font-medium">
+                        <Money value={curve.peak} currency={currency} digits={0} signed />
+                      </dd>
+                    </div>
+                    <div className="flex items-baseline gap-2">
+                      <dt className="text-text-muted">Bunn</dt>
+                      <dd className="font-medium">
+                        <Money value={curve.trough} currency={currency} digits={0} signed />
+                      </dd>
+                    </div>
+                    <div className="flex items-baseline gap-2">
+                      <dt className="text-text-muted">Største fall fra topp</dt>
+                      <dd className="font-medium">
+                        <Money value={curve.maxDrawdown} currency={currency} digits={0} signed />
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+
+              <div className="px-2 sm:px-3">
+                <PerformanceChart
+                  data={chartData}
+                  currency={currency}
+                  mode={chartType}
+                  height={320}
+                  onDateSelect={goToDate}
+                  testId="analytics-performance-chart"
+                  emptyText="Ingen spill i utvalget"
+                />
+              </div>
+              <div className="px-5 pb-5 pt-3 sm:px-6">
+                {chartType === 'line' ? (
+                  <PerformanceLegend showDrawdown={curve.maxDrawdown < 0} />
+                ) : (
+                  <p className="text-[11px] text-text-muted">Akkumulert resultat per dag med spill</p>
+                )}
+              </div>
+            </>
+          )}
         </div>
 
         <div className="flex flex-col border-t border-hairline lg:col-span-4 lg:border-l lg:border-t-0">
@@ -553,7 +545,11 @@ export default function AnalyticsPage() {
               to={spillPath}
               testId="analytics-kpi-roi"
               value={<span className={toneTextClass(roi)}>{formatPercent(roi, 1, { signed: true })}</span>}
-              hint={`på ${formatCurrency(stats?.total_stake || 0, currency, 0)} oppgjort`}
+              hint={
+                <span>
+                  Oppgjort innsats <Money value={stats?.total_stake || 0} currency={currency} digits={0} />
+                </span>
+              }
             >
               <ZeroMeter value={roi} label={`ROI ${formatPercent(roi)}`} />
             </KpiRow>
@@ -580,11 +576,11 @@ export default function AnalyticsPage() {
               to={spillPath}
               testId="analytics-kpi-avg-stake"
               value={<Money value={avgStake} currency={currency} />}
-              hint={`${stats?.total_bets || 0} spill i utvalget`}
+              hint={`${settled} oppgjorte spill`}
             />
             <KpiRow
               label="Streak"
-              to={streakPath}
+              to={spillPath}
               testId="analytics-kpi-streak"
               value={
                 <span
@@ -631,7 +627,7 @@ export default function AnalyticsPage() {
               id="breakdown-title"
               eyebrow="Fordeling"
               title="Hvor kommer resultatet fra?"
-              description="Sortert etter resultat. Klikk et navn for å se spillene."
+              description="Sorter med kolonneoverskriftene. Velg et navn for å se spillene."
             />
             <TabsList className="h-auto flex-wrap justify-start">
               {BREAKDOWNS.map((item) => (
@@ -646,7 +642,7 @@ export default function AnalyticsPage() {
               <Panel as="div" className="overflow-hidden">
                 <BreakdownTable
                   nameHeader={item.label}
-                  rows={breakdownRows[item.key]}
+                  rows={asRows(summary?.[item.key])}
                   empty={item.empty}
                   currency={currency}
                   rowTo={(row) => betsPath({ ...filters, [item.filter]: row.name })}

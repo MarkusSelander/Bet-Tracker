@@ -1,3 +1,4 @@
+import { useDisplay } from '../../contexts/DisplayContext';
 import { formatMoneyParts } from '../../lib/format';
 import { cn } from '../../lib/utils';
 
@@ -21,6 +22,13 @@ export default function Money({
   unitClassName,
   fractionClassName,
 }) {
+  const { hidden } = useDisplay();
+  if (hidden)
+    return (
+      <span aria-label="Skjult beløp" className={cn('figure text-text-muted', className)}>
+        •••
+      </span>
+    );
   const parts = formatMoneyParts(value, currency, digits);
   if (!parts) return <span className={cn('figure text-text-muted', className)}>–</span>;
   const sign = parts.sign === '−' || signed ? parts.sign : '';

@@ -6,8 +6,7 @@ let getMatchSummary;
 let getSelectionSummary;
 let getBetSports;
 let computeActiveKpis;
-let sortBets;
-let nextSortState;
+let betOrders;
 let potentialProfit;
 
 before(async () => {
@@ -17,8 +16,7 @@ before(async () => {
     getSelectionSummary,
     getBetSports,
     computeActiveKpis,
-    sortBets,
-    nextSortState,
+    betOrders,
     potentialProfit,
   } = await import('./betsDisplay.js'));
 });
@@ -97,17 +95,13 @@ test('potentialProfit never goes negative', () => {
   assert.equal(potentialProfit({ stake: 10, odds: 0.5 }), 0);
 });
 
-test('sortBets orders by date and toggles through nextSortState', () => {
+test('betOrders orders by date', () => {
   const rows = [
     { date: '2026-06-09', time: '19:35:00', game: 'B' },
     { date: '2026-06-10', time: '10:00:00', game: 'A' },
   ];
-  const desc = sortBets(rows, 'date', 'desc');
+  const { desc } = betOrders(rows, 'date');
   assert.equal(desc[0].date, '2026-06-10');
-  assert.deepEqual(nextSortState('date', 'desc', 'match'), { key: 'match', dir: 'asc' });
-  assert.deepEqual(nextSortState('match', 'asc', 'match'), { key: 'match', dir: 'desc' });
-  assert.deepEqual(nextSortState('date', 'desc', 'date'), { key: 'date', dir: 'asc' });
-  assert.deepEqual(nextSortState('match', 'desc', 'match'), { key: 'date', dir: 'desc' });
 });
 
 test('match sorting computes one label per row and preserves ties without changing the query cache', () => {
@@ -122,7 +116,11 @@ test('match sorting computes one label per row and preserves ties without changi
       },
     }))
   );
-  const sorted = sortBets(bets, 'match', 'asc');
+  const { asc: sorted, desc } = betOrders(bets, 'match');
+  assert.deepEqual(
+    desc.filter((bet) => source[bet.id] === 'Oslo').map((bet) => bet.id),
+    [1, 4]
+  );
   const expected = [...bets].sort((a, b) => source[a.id].localeCompare(source[b.id], 'nb'));
   assert.deepEqual(
     sorted.map(({ id }) => id),

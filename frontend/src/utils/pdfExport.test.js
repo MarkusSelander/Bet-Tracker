@@ -65,3 +65,26 @@ test('svakeste dag i rapporten er et negativt beløp uten anførselstegn', async
   assert.ok(dashboard.includes(`(+11${NBSP}542,75 kr)`), 'beste dag skal fortsatt ha plusstegn');
   assert.ok(dashboard.includes('(-250,00 kr)'), 'negativt spillresultat skal være et tall');
 });
+
+test('monthly PDF identifies its period and shows day totals and average settled stake', async () => {
+  const { exportAnalyticsToPDF } = await import('./pdfExport.js');
+  const [file] = await capturePdfWrites(() =>
+    exportAnalyticsToPDF(
+      { total_profit_loss: 150, total_stake: 250, total_bets: 3, pending_count: 1, won_count: 2 },
+      'NOK',
+      {
+        month: '2024-02',
+        periodLabel: 'februar 2024',
+        chartData: [
+          { date: '2024-02-03', bets: 1, daily_pl: 85, cumulative_pl: 85, daily_stake: 100 },
+          { date: '2024-02-29', bets: 2, daily_pl: 65, cumulative_pl: 150, daily_stake: 150 },
+        ],
+      }
+    )
+  );
+  assert.equal(file.filename, 'bet-tracker-manedsrapport-2024-02.pdf');
+  const text = pdfText(file);
+  for (const item of ['Månedsrapport', 'februar 2024', 'Dag for dag', '125,00 kr', '2024-02-29']) {
+    assert.ok(text.includes(item), item);
+  }
+});

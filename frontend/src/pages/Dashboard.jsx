@@ -1,10 +1,23 @@
-import { Activity, FileDown, Hourglass, Inbox, Percent, Plus, Target, Wallet } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import {
+  Activity,
+  ListChecks,
+  Trophy,
+  Coins,
+  FileDown,
+  Hourglass,
+  Inbox,
+  Percent,
+  Plus,
+  Target,
+  Wallet,
+} from 'lucide-react';
+import { Fragment, useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import BetSummary from '../components/BetSummary';
 import BetTicketDialog from '../components/BetTicketDialog';
 import { ChartPreview } from '../components/ChartPreview';
+import DashboardEditor from '../components/DashboardEditor';
 import Delta from '../components/ds/Delta';
 import HeatStrip from '../components/ds/HeatStrip';
 import { Metric, MetricRail } from '../components/ds/Metric';
@@ -16,9 +29,11 @@ import StatusBadge from '../components/ds/StatusBadge';
 import PageHeader from '../components/PageHeader';
 import PerformanceChart, { PerformanceLegend } from '../components/PerformanceChart';
 import { Button } from '../components/ui/button';
+import { useDisplay } from '../contexts/DisplayContext';
 import { computeActiveKpis, formatBetDate, getMatchSummary } from '../lib/betsDisplay';
 import { missingComboLegs } from '../lib/betTicket';
-import { localDateKey } from '../lib/calendar';
+import { localDateKey, SETTLED } from '../lib/calendar';
+import { comparePeriods, METRICS, readLayout } from '../lib/dashboard';
 import {
   analyticsPath,
   betsPath,
@@ -27,7 +42,7 @@ import {
   dashboardPeriod,
   periodToRange,
 } from '../lib/filters';
-import { formatCurrency, formatPercent } from '../lib/format';
+import { formatCurrency, formatPercent, STATUS_LABELS, statusClass } from '../lib/format';
 import { useBet, useDashboard, usePreviousDashboardSummary } from '../lib/queries';
 import { curveSummary, delta, toneTextClass } from '../lib/tone';
 
@@ -138,7 +153,7 @@ function ExposurePanel({ bets, currency, onOpen }) {
                       <span className="text-text-secondary">{Number(bet.odds || 0).toFixed(2)}</span>
                     </p>
                     <p className="mt-0.5 text-[11px] text-text-muted figure">
-                      til {formatCurrency((Number(bet.stake) || 0) * (Number(bet.odds) || 0), currency, 0)}
+                      til <Money value={Number(bet.stake) * Number(bet.odds)} digits={0} currency={currency} />
                     </p>
                   </div>
                 </button>
@@ -182,7 +197,7 @@ function RecentBets({ bets, currency, onOpen }) {
                   {formatBetDate(bet.date, bet.time)}
                   <span className="sm:hidden">
                     {' '}
-                    · {formatCurrency(bet.stake, currency, 0)} @ {Number(bet.odds).toFixed(2)}
+                    · <Money value={bet.stake} currency={currency} digits={0} /> @ {Number(bet.odds).toFixed(2)}
                   </span>
                 </p>
               </div>
@@ -202,7 +217,7 @@ function RecentBets({ bets, currency, onOpen }) {
   );
 }
 
-function DashboardMetrics({ stats, previous, period, currency }) {
+function DashboardMetrics({ stats, previous, period, currency, metrics }) {
   const {
     roi = 0,
     won_count: won = 0,
@@ -212,56 +227,107 @@ function DashboardMetrics({ stats, previous, period, currency }) {
   } = stats;
   const settled = won + lost + (stats.push_count || 0) + (stats.cashed_count || 0);
   const analysis = analyticsPath({ period });
+  const options = {
+    roi: {
+      icon: Percent,
+      testId: 'roi-card',
+      value: <span className={toneTextClass(roi)}>{formatPercent(roi, 1, { signed: true })}</span>,
+      hint: previous && <Delta value={delta(roi, previous.roi || 0)} format={formatPoints} context="mot forrige" />,
+    },
+    wins: {
+      icon: Target,
+      testId: 'win-rate-card',
+      value: formatPercent(stats.win_rate || 0),
+      hint: `${won} vunnet · ${lost} tapt`,
+    },
+    stake: {
+      icon: Wallet,
+      to: betsPath({ period }),
+      value: <Money value={stake} currency={currency} digits={0} />,
+      hint: settled ? (
+        <span>
+          Snitt <Money value={stake / settled} currency={currency} digits={0} /> per spill
+        </span>
+      ) : (
+        'Ingen oppgjorte spill'
+      ),
+    },
+    streak: {
+      icon: Activity,
+      testId: 'streak-card',
+      value: (
+        <span className={streak === 'won' ? 'text-primary' : streak === 'lost' ? 'text-destructive' : ''}>
+          {stats.current_streak || 0}
+          <span className="ml-1.5 text-sm font-medium">
+            {streak === 'won' ? 'vunnet' : streak === 'lost' ? 'tapt' : ''}
+          </span>
+        </span>
+      ),
+      hint: `Beste ${stats.best_win_streak || 0} V · verste ${stats.worst_loss_streak || 0} T`,
+    },
+    average: {
+      icon: Coins,
+      value: <Money value={settled ? stake / settled : null} currency={currency} />,
+      hint: 'Per oppgjort spill',
+    },
+    count: { icon: ListChecks, value: settled, hint: `Av ${stats.total_bets || 0} spill`, to: betsPath({ period }) },
+    best: { icon: Trophy, value: stats.best_win_streak || 0, hint: 'Vunnet på rad' },
+  };
+  const columns = ['', 'md:grid-cols-1', 'md:grid-cols-2', 'md:grid-cols-3', 'md:grid-cols-4'];
   return (
-    <MetricRail columns="md:grid-cols-4" className="score-line rounded-none border-x-0 md:col-span-2 md:row-start-1">
-      <Metric
-        label="ROI"
-        icon={Percent}
-        to={analysis}
-        testId="roi-card"
-        value={<span className={toneTextClass(roi)}>{formatPercent(roi, 1, { signed: true })}</span>}
-        hint={previous && <Delta value={delta(roi, previous.roi || 0)} format={formatPoints} context="mot forrige" />}
-      />
-      <Metric
-        label="Treffprosent"
-        icon={Target}
-        to={analysis}
-        testId="win-rate-card"
-        value={formatPercent(stats.win_rate || 0)}
-        hint={
-          <span className="figure">
-            {won} vunnet · {lost} tapt
-          </span>
-        }
-      />
-      <Metric
-        label="Omsatt"
-        icon={Wallet}
-        to={betsPath({ period })}
-        value={<Money value={stake} currency={currency} digits={0} />}
-        hint={settled ? `Snitt ${formatCurrency(stake / settled, currency, 0)} per spill` : 'Ingen oppgjorte spill'}
-      />
-      <Metric
-        label="På rad"
-        icon={Activity}
-        to={analysis}
-        testId="streak-card"
-        value={
-          <span className={streak === 'won' ? 'text-primary' : streak === 'lost' ? 'text-destructive' : ''}>
-            {stats.current_streak || 0}
-            <span className="ml-1.5 text-sm font-medium">
-              {streak === 'won' ? 'vunnet' : streak === 'lost' ? 'tapt' : ''}
-            </span>
-          </span>
-        }
-        hint={`Beste ${stats.best_win_streak || 0} V · verste ${stats.worst_loss_streak || 0} T`}
-      />
+    <MetricRail columns={columns[metrics.length]} wideFrom="md" className="score-line rounded-none border-x-0">
+      {metrics.map((id) => (
+        <Metric key={id} valueKey={period} label={METRICS[id]} to={analysis} {...options[id]} />
+      ))}
     </MetricRail>
   );
 }
 
-function Results({ stats, previous, period, currency, chartData }) {
+function FormGuide({ form, recent, period }) {
+  const { from, to } = periodToRange(period);
+  const results =
+    form?.filter((row) => row.date && SETTLED.has(row.status)) ??
+    recent
+      .filter((bet) => SETTLED.has(bet.status) && bet.date >= from && bet.date <= to)
+      .slice(0, 10)
+      .reverse();
+  if (!results.length) return null;
+  return (
+    <div className="mt-4 border-t border-hairline pt-4">
+      <div className="mb-2.5 flex justify-between text-xs text-text-muted">
+        <span>Siste oppgjør</span>
+        <span>Nyeste →</span>
+      </div>
+      <ol className="grid grid-cols-10 gap-1" aria-label="Siste oppgjorte spill">
+        {results.map(({ status, date, game, bet_id }) => {
+          const label = `${game} · ${STATUS_LABELS[status]} · ${formatBetDate(date)}`;
+          return (
+            <li key={bet_id || label}>
+              <Link
+                to={calendarPath({ date, month: date.slice(0, 7) })}
+                title={label}
+                aria-label={label}
+                className={`flex h-8 items-center justify-center rounded border font-heading text-xs font-bold transition-transform hover:-translate-y-0.5 ${statusClass(status)}`}
+              >
+                {STATUS_LABELS[status]?.[0]}
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+function Results({ stats, previous, period, currency, chartData, previousChart, compare, onCompare }) {
+  const { hidden } = useDisplay();
+  const available = Boolean(previousChart?.length && chartData.length);
+  const series = useMemo(
+    () => (compare && available ? comparePeriods(chartData, previousChart, period) : chartData),
+    [compare, available, chartData, previousChart, period]
+  );
   const navigate = useNavigate();
+  const goToDate = useCallback((date) => navigate(calendarPath({ date, month: String(date).slice(0, 7) })), [navigate]);
   const pl = stats.total_profit_loss || 0;
   const curve = curveSummary(chartData);
   const range = periodToRange(period);
@@ -285,7 +351,7 @@ function Results({ stats, previous, period, currency, chartData }) {
             />
           </Link>
           <div className="mt-2 min-h-5">
-            {previous && (
+            {previous && !hidden && (
               <Delta
                 value={delta(pl, previous.total_profit_loss || 0)}
                 format={(value) => formatCurrency(value, currency, 0)}
@@ -313,15 +379,29 @@ function Results({ stats, previous, period, currency, chartData }) {
       </div>
       <div className="px-2 sm:px-3">
         <PerformanceChart
-          data={chartData}
+          data={series}
           currency={currency}
-          height={218}
+          height={270}
           testId="dashboard-chart"
-          onDateSelect={(date) => navigate(calendarPath({ date, month: String(date).slice(0, 7) }))}
+          onDateSelect={goToDate}
         />
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-4 pt-2 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-4 pt-2 max-sm:[&>ul]:w-full sm:px-6">
         <PerformanceLegend showDrawdown={curve.maxDrawdown < 0} />
+        {available && (
+          <button
+            type="button"
+            onClick={onCompare}
+            aria-pressed={compare}
+            className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-hairline px-2 text-xs text-text-secondary transition-colors hover:bg-elevated aria-pressed:border-accent/40 aria-pressed:bg-accent/10 aria-pressed:text-accent"
+          >
+            <svg aria-hidden="true" width="22" height="14" viewBox="0 0 22 14" fill="none" strokeWidth="1.7">
+              <path d="M1 12 8 6 13 8 21 1" stroke="currentColor" />
+              <path d="M1 4 8 9 13 5 21 11" stroke="rgb(var(--accent))" strokeDasharray="3 2" />
+            </svg>
+            {compare ? 'Forrige periode' : 'Sammenlign'}
+          </button>
+        )}
         <TextLink to={analysis} data-testid="dashboard-chart-link">
           Se analyse
         </TextLink>
@@ -335,6 +415,19 @@ function Results({ stats, previous, period, currency, chartData }) {
 
 export default function Dashboard() {
   const { user } = useOutletContext();
+  const { hidden } = useDisplay();
+  const layoutKey = `bt.dashboard.v1.${user?.user_id || 'local'}`;
+  const [layout, setLayout] = useState(() => readLayout(layoutKey));
+  const [compare, setCompare] = useState(false);
+  function saveLayout(next) {
+    setLayout(next);
+    try {
+      localStorage.setItem(layoutKey, JSON.stringify(next));
+      toast.success('Oppsett lagret');
+    } catch {
+      toast.error('Oppsettet kan ikke lagres i denne nettleseren');
+    }
+  }
   const [search, setSearch] = useSearchParams();
   const period = dashboardPeriod(search);
   const [detailBet, setDetailBet] = useState(null);
@@ -364,7 +457,7 @@ export default function Dashboard() {
         pendingBets,
         userName: user?.name,
       });
-      toast.success('PDF eksportert');
+      toast.success(hidden ? 'PDF eksportert med beløp' : 'PDF eksportert');
     } catch {
       toast.error('Kunne ikke eksportere PDF');
     } finally {
@@ -378,6 +471,7 @@ export default function Dashboard() {
       testId="dashboard-title"
       action={
         <>
+          <DashboardEditor layout={layout} onSave={saveLayout} />
           <Button
             variant="secondary"
             disabled={!stats || exporting || isPlaceholderData}
@@ -389,7 +483,7 @@ export default function Dashboard() {
             <FileDown />
             <span className="hidden sm:inline">{exporting ? 'Eksporterer…' : 'Eksporter PDF'}</span>
           </Button>
-          <Button asChild>
+          <Button asChild className="hidden lg:inline-flex">
             <Link to="/bets?new=1">
               <Plus />
               Nytt spill
@@ -412,8 +506,16 @@ export default function Dashboard() {
   if (isPending) {
     content = (
       <div className="space-y-5" aria-busy="true" aria-label="Laster oversikt">
-        <div className="skeleton h-28" />
-        <div className="skeleton h-[460px]" />
+        {layout.order.map((id) =>
+          id === 'summary' ? (
+            <div key={id} className="grid gap-4 md:grid-cols-[1fr_30%]">
+              <div className="skeleton h-[536px]" />
+              <div className="skeleton min-h-72" />
+            </div>
+          ) : (
+            <div key={id} className={id === 'metrics' ? 'skeleton h-28' : 'skeleton h-96'} />
+          )
+        )}
       </div>
     );
   } else if (!stats) {
@@ -434,16 +536,21 @@ export default function Dashboard() {
       </Panel>
     );
   } else {
-    content = (
-      <>
+    const sections = {
+      summary: (
         <div
           aria-busy={isPlaceholderData}
           className="report-grid grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(252px,30%)] xl:gap-5"
         >
           <ChartPreview key={summaryProps.period}>
-            <Results {...summaryProps} chartData={chartData} />
+            <Results
+              {...summaryProps}
+              chartData={chartData}
+              previousChart={!isPlaceholderData && previous?.chart}
+              compare={compare}
+              onCompare={() => setCompare(!compare)}
+            />
           </ChartPreview>
-          <DashboardMetrics {...summaryProps} />
           <Panel aria-labelledby="outcome-title" className="flex min-w-0 flex-col p-5">
             <SectionHeader
               id="outcome-title"
@@ -467,14 +574,19 @@ export default function Dashboard() {
                 <span className="text-xs text-text-secondary">Spill totalt</span>
               </Link>
             </OutcomeBar>
+            <FormGuide form={stats.recent_form} recent={recentBets} period={summaryProps.period} />
           </Panel>
         </div>
+      ),
+      metrics: <DashboardMetrics {...summaryProps} metrics={layout.metrics} />,
+      tickets: (
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
           <RecentBets bets={recentBets} currency={currency} onOpen={setDetailBet} />
           <ExposurePanel bets={pendingBets} currency={currency} onOpen={setDetailBet} />
         </div>
-      </>
-    );
+      ),
+    };
+    content = layout.order.map((id) => <Fragment key={id}>{sections[id]}</Fragment>);
   }
 
   return (

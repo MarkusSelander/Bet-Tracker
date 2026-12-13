@@ -19,7 +19,7 @@ export default function PrivacyPage() {
         <h1 className="mt-2 text-3xl font-bold" data-testid="privacy-title">
           Personvern
         </h1>
-        <p className="mt-2 text-sm text-text-secondary">Sist oppdatert 5. november 2026</p>
+        <p className="mt-2 text-sm text-text-secondary">Sist oppdatert 13. desember 2026</p>
 
         <div className="mt-8 space-y-8 text-sm leading-6 text-text-secondary">
           <section>
@@ -49,6 +49,11 @@ export default function PrivacyPage() {
               oversikten din. Økten varer i sju dager. Nettstedet lagrer en session-token i en informasjonskapsel og i
               nettleserens lokale lagring. Chrome-utvidelsen lagrer den samme tokenen lokalt på maskinen din.
             </p>
+            <p className="mt-2">
+              Visningsvalg, lagrede filtre og startbeløpet for beregnet saldo lagres i nettleseren. De blir liggende
+              etter utlogging. Du kan fjerne dem ved å slette nettstedsdata. Skjuling av beløp gjelder på skjermen.
+              Eksporterte filer inneholder fortsatt beløp.
+            </p>
           </section>
 
           <section>
@@ -64,6 +69,10 @@ export default function PrivacyPage() {
             <p className="mt-2">
               Google behandler innloggingen. Nettstedet ligger på Vercel, API-et på Render, og kontoen og spillene i en
               database. Opplysningene brukes til å drive din egen oversikt og selges ikke videre.
+            </p>
+            <p className="mt-2">
+              Nettleseren kan hente lag- og turneringslogoer fra SofaScore og FotMob. Da mottar bildetjenesten
+              IP-adressen din og adressen til bildet.
             </p>
           </section>
 

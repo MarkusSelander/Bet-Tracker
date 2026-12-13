@@ -211,9 +211,9 @@ def build_chart_data(bets: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
                 "daily_stake": 0,
                 "cumulative_stake": 0,
             }
-        daily_data[date]["daily_pl"] += bet.get("result", 0) or 0
         daily_data[date]["bets"] += 1
         if bet.get("status") in SETTLED_STATUSES:
+            daily_data[date]["daily_pl"] += bet.get("result", 0) or 0
             daily_data[date]["daily_stake"] += bet.get("stake", 0) or 0
 
     chart_data = []
@@ -243,7 +243,8 @@ def compute_stats(all_bets: List[Dict[str, Any]]) -> Dict[str, Any]:
     current_streak_type: Optional[str] = None
     best_win_streak = 0
     worst_loss_streak = 0
-    for bet in sorted(all_bets, key=_bet_chrono_key):
+    settled.sort(key=_bet_chrono_key)
+    for bet in settled:
         status = bet.get("status")
         if status not in ("won", "lost"):
             continue
@@ -268,6 +269,15 @@ def compute_stats(all_bets: List[Dict[str, Any]]) -> Dict[str, Any]:
         "win_rate": (counts["won"] / decided * 100) if decided > 0 else 0,
         "current_streak": current_streak,
         "current_streak_type": current_streak_type,
+        "recent_form": [
+            {
+                "bet_id": bet.get("bet_id"),
+                "date": bet.get("date"),
+                "status": bet["status"],
+                "game": bet.get("game"),
+            }
+            for bet in settled[-10:]
+        ],
         "best_win_streak": best_win_streak,
         "worst_loss_streak": worst_loss_streak,
     }
