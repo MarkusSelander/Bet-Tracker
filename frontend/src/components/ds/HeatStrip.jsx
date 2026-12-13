@@ -12,7 +12,7 @@ import { formatLongDate, formatShortDate } from './ChartTooltip';
  * One cell per calendar day in [from, to], tinted by that day's result.
  * Rows come from the summary chart (only days with bets), so missing days are quiet.
  */
-export default function HeatStrip({ from, to, rows, currency, todayKey, className }) {
+export default function HeatStrip({ from, to, rows, currency, todayKey, onPreview }) {
   const byDate = useMemo(() => {
     const map = {};
     (rows || []).forEach((row) => {
@@ -30,7 +30,15 @@ export default function HeatStrip({ from, to, rows, currency, todayKey, classNam
   if (!days.length) return null;
 
   const focusDay = (event, index) => {
-    const steps = { ArrowRight: 1, ArrowLeft: -1, Home: -index, End: days.length - 1 - index };
+    const columns = getComputedStyle(event.currentTarget.parentElement).gridTemplateColumns.split(' ').length;
+    const steps = {
+      ArrowRight: 1,
+      ArrowLeft: -1,
+      ArrowUp: -columns,
+      ArrowDown: columns,
+      Home: -index,
+      End: days.length - 1 - index,
+    };
     if (!(event.key in steps)) return;
     event.preventDefault();
     const next = Math.min(days.length - 1, Math.max(0, index + steps[event.key]));
@@ -38,7 +46,7 @@ export default function HeatStrip({ from, to, rows, currency, todayKey, classNam
   };
 
   return (
-    <div className={className}>
+    <div className="daily-strip">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <span className="eyebrow">Daglig resultat</span>
         <span className="text-[11px] text-text-muted figure">
@@ -50,13 +58,16 @@ export default function HeatStrip({ from, to, rows, currency, todayKey, classNam
         <div
           className={cn(
             'grid gap-[3px]',
-            days.length === 7 ? 'grid-cols-7' : 'grid-cols-10 sm:grid-cols-[repeat(30,minmax(0,1fr))]'
+            days.length === 7 ? 'grid-cols-7' : 'daily-grid grid-cols-10',
+            days.length <= 30 && 'daily-bars'
           )}
+          key={from}
           data-testid="heat-strip"
         >
           {days.map((date, index) => {
             const row = byDate[date];
             const value = row?.daily_pl || 0;
+            const heat = heatStyle(value, max, { floor: 0.12, ceil: 0.35 });
             const isToday = date === todayKey;
             const label = row?.bets
               ? `${formatLongDate(date)}: ${formatSignedCurrency(value, currency)}, ${row.bets} spill`
@@ -72,14 +83,28 @@ export default function HeatStrip({ from, to, rows, currency, todayKey, classNam
                     aria-label={label}
                     tabIndex={index === days.length - 1 ? 0 : -1}
                     onKeyDown={(event) => focusDay(event, index)}
-                    className={cn(
-                      'block h-6 rounded-[4px] border transition-[transform,border-color] duration-150 ease-out hover:-translate-y-px hover:border-text-secondary/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
-                      row?.bets ? 'border-transparent' : 'border-hairline bg-sunken',
-                      row?.bets && value === 0 && 'bg-elevated',
-                      isToday && 'ring-1 ring-text-secondary/50 ring-offset-1 ring-offset-surface'
-                    )}
-                    style={row?.bets ? heatStyle(value, max, { floor: 0.16, ceil: 0.9 }) : undefined}
-                  />
+                    onMouseEnter={() => onPreview(row?.date)}
+                    onMouseLeave={() => onPreview(null)}
+                    onFocus={() => onPreview(row?.date)}
+                    onBlur={() => onPreview(null)}
+                    aria-current={isToday ? 'date' : undefined}
+                    className="daily-cell"
+                    style={{ '--delay': `${Math.round((index / days.length) * 250)}ms` }}
+                  >
+                    <span
+                      aria-hidden="true"
+                      data-sign={value > 0 ? 'up' : value < 0 ? 'down' : 'zero'}
+                      className="daily-fill"
+                      style={{
+                        '--tint': heat?.backgroundColor ?? (row?.bets ? 'rgb(var(--elevated))' : undefined),
+                        '--edge': heat?.borderColor,
+                        '--size': `${max ? (Math.abs(value) / max) * 48 : 0}%`,
+                      }}
+                    />
+                    <span aria-hidden="true" className={cn('relative', !row?.bets && 'text-text-muted')}>
+                      {Number(date.slice(-2))}
+                    </span>
+                  </Link>
                 </TooltipTrigger>
                 <TooltipContent side="top" className="border border-border bg-popover text-text-primary shadow-popover">
                   <p className="text-[11px] capitalize text-text-secondary">{formatLongDate(date)}</p>

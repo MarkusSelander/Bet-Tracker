@@ -350,3 +350,40 @@ test('stake input uses the stored kroner amount and previews the selected displa
   }
   expect(errors).toEqual([]);
 });
+
+test('each outcome has a keyboard link to the right bets and previews the matching count', async () => {
+  const view = await renderAt('/dashboard', <Dashboard />);
+  try {
+    const ring = view.container.querySelector('[data-testid="dashboard-outcomes"]');
+    const links = ring.querySelectorAll('li a');
+    const labels = { won: 'Vunnet', lost: 'Tapt', pending: 'Åpne', push: 'Push', cashed: 'Cashout' };
+    expect(links).toHaveLength(5);
+    for (const [status, label] of Object.entries(labels)) {
+      const link = Array.from(links).find((node) => node.textContent.startsWith(label));
+      expect(link.getAttribute('href')).toBe(`/bets?period=30&status=${status}`);
+      await act(async () => link.focus());
+      expect(ring.querySelector('span[aria-hidden="true"]').textContent).toBe(`${STATS[`${status}_count`]}${label}`);
+    }
+  } finally {
+    view.cleanup();
+  }
+  expect(errors).toEqual([]);
+});
+
+test('focusing a daily result marks the curve and arrow keys keep calendar links in sync', async () => {
+  const view = await renderAt('/dashboard', <Dashboard />);
+  try {
+    const days = view.container.querySelectorAll('[data-testid="heat-strip"] a');
+    const point = () => view.container.querySelector('.recharts-reference-dot');
+    await act(async () => days[29].focus());
+    expect(point()).not.toBeNull();
+    await act(async () => days[29].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })));
+    expect(document.activeElement).toBe(days[28]);
+    expect(days[28].getAttribute('href')).toContain(daysAgo(1));
+    await act(async () => days[0].focus());
+    expect(point()).toBeNull();
+  } finally {
+    view.cleanup();
+  }
+  expect(errors).toEqual([]);
+});

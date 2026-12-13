@@ -5,16 +5,16 @@
 @layer base {
   :root {
     /* Surfaces, from deepest to most raised */
-    --background: 9 13 16;
-    --sunken: 7 10 12;
-    --surface: 17 23 27;
-    --surface-2: 20 27 32;
+    --background: 11 15 15;
+    --sunken: 8 12 12;
+    --surface: 18 25 25;
+    --surface-2: 23 32 32;
     --elevated: 27 36 42;
     --overlay: 33 44 51;
 
     /* Lines */
-    --border: 40 52 58;
-    --hairline: 36 46 52;
+    --border: 47 61 60;
+    --hairline: 37 48 48;
 
     /* Text */
     --text-primary: 242 245 244;
@@ -22,7 +22,7 @@
     --text-muted: 143 158 165;
 
     /* Signal colors */
-    --primary: 39 211 162;
+    --primary: 69 230 173;
     --primary-strong: 108 234 196;
     --primary-glow: rgba(39, 211, 162, 0.18);
     --destructive: 240 106 114;
@@ -36,12 +36,12 @@
     --muted: 27 36 42;
     --muted-foreground: 171 184 190;
     --input: 40 52 58;
-    --ring: 39 211 162;
+    --ring: 69 230 173;
     --popover: 20 27 32;
     --popover-foreground: 242 245 244;
     --primary-foreground: 4 22 16;
 
-    --radius: 0.625rem;
+    --radius: 0.375rem;
 
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
@@ -112,7 +112,7 @@
 @layer components {
   /* Small uppercase label used above metrics and sections */
   .eyebrow {
-    @apply font-mono text-[11px] font-medium uppercase leading-4 tracking-[0.08em] text-text-muted;
+    @apply font-sans text-[11px] font-semibold uppercase leading-4 tracking-[0.08em] text-text-muted;
   }
 
   /* Figures: lining, tabular numerals so columns of money line up */
@@ -203,5 +203,224 @@
     animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+@layer components {
+  .brand-lockup {
+    @apply font-display font-extrabold italic uppercase;
+    font-size: 1.65rem;
+    line-height: 1;
+    letter-spacing: -0.01em;
+  }
+
+  .login-headline > span {
+    display: block;
+  }
+
+  .nav-track {
+    @apply pointer-events-none absolute inset-x-3 top-2 h-11 rounded-lg bg-primary/10;
+    transition:
+      transform 340ms var(--ease-out),
+      opacity 150ms;
+  }
+
+  .nav-track::before {
+    content: '';
+    @apply absolute left-0 top-3 h-5 w-[3px] rounded-r-sm bg-primary;
+  }
+
+  .segment-track {
+    @apply absolute inset-y-0.5 left-0 rounded-md bg-primary/[0.13];
+    box-shadow: inset 0 0 0 1px rgb(var(--primary) / 0.18);
+    transition:
+      transform 300ms var(--ease-out),
+      width 300ms var(--ease-out);
+  }
+
+  .report-grid {
+    transition: opacity 160ms linear;
+  }
+
+  .report-grid[aria-busy='true'] {
+    opacity: 0.6;
+    transition-delay: 100ms;
+  }
+
+  .score-line > a {
+    @apply bg-background hover:bg-surface;
+  }
+
+  .score-line > a > span:nth-child(2) {
+    font-size: clamp(1.1rem, 12cqw, 1.65rem);
+  }
+
+  .result-total > span {
+    display: inline-block;
+  }
+
+  .outcome-arc {
+    transition:
+      stroke-width 180ms var(--ease-out),
+      opacity 180ms;
+  }
+
+  .ledger-grid > button:hover {
+    border-color: rgb(var(--primary) / 0.4);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .login-photo {
+    animation: bt-kickoff 1.5s var(--ease-out) backwards;
+  }
+
+  .login-headline > span {
+    animation: bt-uncover 650ms var(--ease-out) 120ms backwards;
+  }
+
+  .login-headline > span + span {
+    animation-delay: 205ms;
+  }
+
+  .login-form {
+    animation: bt-rise 440ms var(--ease-out) 100ms backwards;
+  }
+
+  .brand-lockup img {
+    transition: transform 260ms var(--ease-out);
+  }
+
+  a.brand-lockup:hover img {
+    transform: translateX(2px) skewX(-7deg);
+  }
+
+  .result-total > span {
+    animation: bt-rise 360ms var(--ease-out) backwards;
+  }
+
+  .ledger-grid > button,
+  .calendar-grid > div {
+    animation: bt-rise 320ms var(--ease-out) backwards;
+  }
+
+  :is(.calendar-grid, .ledger-grid) > :nth-child(2) {
+    animation-delay: 30ms;
+  }
+  :is(.calendar-grid, .ledger-grid) > :nth-child(3) {
+    animation-delay: 60ms;
+  }
+  :is(.calendar-grid, .ledger-grid) > :nth-child(n + 4) {
+    animation-delay: 90ms;
+  }
+
+  @keyframes bt-kickoff {
+    from {
+      transform: scale(1.065);
+      opacity: 0.45;
+    }
+  }
+
+  @keyframes bt-uncover {
+    from {
+      clip-path: inset(0 0 100% 0);
+      transform: translateY(0.28em);
+    }
+    to {
+      clip-path: inset(-0.12em);
+      transform: translateY(0);
+    }
+  }
+
+  .outcome-arc {
+    animation-name: bt-arc;
+    animation-timing-function: linear;
+    animation-fill-mode: backwards;
+  }
+
+  @keyframes bt-arc {
+    from {
+      stroke-dasharray: 0 100;
+    }
+  }
+}
+
+.daily-strip {
+  container-type: inline-size;
+}
+
+.daily-cell {
+  @apply relative grid h-7 place-items-center rounded text-[11px] figure;
+}
+
+.daily-cell[aria-current='date'] {
+  @apply ring-1 ring-text-secondary/60;
+}
+
+.daily-cell:hover,
+.daily-cell:focus-visible {
+  @apply bg-elevated ring-1 ring-text-primary;
+}
+
+.daily-fill {
+  @apply absolute inset-0 rounded border border-border;
+  background-color: var(--tint, rgb(var(--sunken)));
+  border-color: var(--edge, rgb(var(--border)));
+}
+
+@container (min-width: 520px) {
+  .daily-grid {
+    grid-template-columns: repeat(30, minmax(0, 1fr));
+  }
+  .daily-grid .daily-cell > :last-child {
+    font-size: 10px;
+  }
+
+  .daily-bars .daily-cell {
+    height: 56px;
+  }
+
+  .daily-bars .daily-cell > :last-child {
+    display: none;
+  }
+
+  .daily-bars .daily-cell::before {
+    content: '';
+    @apply absolute inset-x-0 top-1/2 h-px bg-border;
+  }
+
+  .daily-bars .daily-fill {
+    top: 50%;
+    height: max(2px, var(--size));
+    transform-origin: top;
+    border: 0;
+    border-radius: 0 0 2px 2px;
+    background: rgb(var(--border));
+  }
+  .daily-bars .daily-fill[data-sign='up'] {
+    top: auto;
+    bottom: 50%;
+    border-radius: 2px 2px 0 0;
+    transform-origin: bottom;
+    background: rgb(var(--primary));
+  }
+  .daily-bars .daily-fill[data-sign='down'] {
+    background: rgb(var(--destructive));
+  }
+  .daily-bars .daily-cell[aria-current='date']:not(:hover, :focus-visible) {
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .daily-fill {
+    animation: bt-day 320ms var(--ease-out) var(--delay) backwards;
+  }
+
+  @keyframes bt-day {
+    from {
+      transform: scaleY(0);
+      opacity: 0;
+    }
   }
 }

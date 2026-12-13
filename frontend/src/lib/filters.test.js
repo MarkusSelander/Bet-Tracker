@@ -14,7 +14,6 @@ let chartQuery;
 let toBetsApiSearch;
 let filterBets;
 let pickInsight;
-let pieStatus;
 
 before(async () => {
   ({
@@ -31,7 +30,6 @@ before(async () => {
     toBetsApiSearch,
     filterBets,
     pickInsight,
-    pieStatus,
   } = await import('./filters.js'));
 });
 
@@ -233,13 +231,6 @@ test('pickInsight requires at least five settled rows', () => {
   assert.equal(pickInsight(rows, 'best').name, 'Football');
   assert.equal(pickInsight(rows, 'worst').name, 'Hockey');
   assert.equal(pickInsight([{ name: 'Tiny', profit_loss: 10, won: 2, lost: 1 }], 'best'), null);
-});
-
-test('pieStatus maps Norwegian slice names', () => {
-  assert.equal(pieStatus('Vunnet'), 'won');
-  assert.equal(pieStatus('Tapt'), 'lost');
-  assert.equal(pieStatus('Åpne'), 'pending');
-  assert.equal(pieStatus('Cashout'), 'cashed');
 });
 
 test('numbered periods include today and cover the stated number of calendar days', async () => {

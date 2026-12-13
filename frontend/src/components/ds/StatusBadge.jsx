@@ -12,12 +12,7 @@ export default function StatusBadge({ status, children, size = 'md', className }
         className
       )}
     >
-      <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
-        {status === 'pending' && size !== 'sm' ? (
-          <span className={cn('absolute inset-0 rounded-full opacity-60 animate-ping', statusDotClass(status))} />
-        ) : null}
-        <span className={cn('relative h-1.5 w-1.5 rounded-full', statusDotClass(status))} />
-      </span>
+      <span className={cn('h-1.5 w-1.5 rounded-full', statusDotClass(status))} aria-hidden="true" />
       {children ?? STATUS_LABELS[status] ?? status}
     </span>
   );

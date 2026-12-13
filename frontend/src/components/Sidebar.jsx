@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { cn } from '../lib/utils';
 import BrandMark from './BrandMark';
@@ -27,11 +27,7 @@ const PAGES = [
 
 function Brand({ onClick }) {
   return (
-    <Link
-      to="/dashboard"
-      onClick={onClick}
-      className="inline-flex items-center gap-2.5 rounded-md font-heading text-lg font-extrabold tracking-tight"
-    >
+    <Link to="/dashboard" onClick={onClick} className="brand-lockup inline-flex items-center gap-2 rounded-md">
       <BrandMark />
       Bet-Tracker
     </Link>
@@ -46,9 +42,9 @@ function NavItem({ page, icon: Icon, label, onClick }) {
       onClick={onClick}
       className={({ isActive }) =>
         cn(
-          'flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors',
+          'relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors',
           isActive
-            ? 'bg-primary/10 text-primary-strong'
+            ? cn('text-primary-strong', page === 'settings' && 'bg-primary/10')
             : 'text-text-secondary hover:bg-elevated/70 hover:text-text-primary'
         )
       }
@@ -62,6 +58,8 @@ function NavItem({ page, icon: Icon, label, onClick }) {
 function MenuContent({ user, close }) {
   const { logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const current = PAGES.findIndex(([page]) => pathname === `/${page}`);
 
   return (
     <>
@@ -76,7 +74,12 @@ function MenuContent({ user, close }) {
           </Dialog.Close>
         )}
       </div>
-      <nav className="flex-1 space-y-1 px-3 pt-2" aria-label="Sider">
+      <nav className="relative flex flex-1 flex-col gap-1 px-3 pt-2" aria-label="Sider">
+        <span
+          aria-hidden="true"
+          className="nav-track"
+          style={{ transform: `translateY(${Math.max(current, 0) * 3}rem)`, opacity: current < 0 ? 0 : 1 }}
+        />
         {PAGES.map(([page, icon, label]) => (
           <NavItem key={page} page={page} icon={icon} label={label} onClick={close} />
         ))}

@@ -7,6 +7,7 @@ import {
   Cell,
   ComposedChart,
   Line,
+  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -78,7 +79,7 @@ function LastValueTag({ viewBox, text, color }) {
         fontSize={10.5}
         fontWeight={600}
         fill={CHART.background}
-        fontFamily="Inter, ui-sans-serif, sans-serif"
+        fontFamily="Inter Variable, ui-sans-serif, sans-serif"
         style={{ fontVariantNumeric: 'tabular-nums' }}
       >
         {text}
@@ -129,6 +130,7 @@ export default function PerformanceChart({
   height = 300,
   mode = 'line',
   onDateSelect,
+  previewDate,
   testId,
   className,
   emptyText = 'Ingen oppgjorte spill i perioden',
@@ -165,6 +167,7 @@ export default function PerformanceChart({
   const lastText = `${last > 0 ? '+' : ''}${formatAxisAmount(last, currency)}`;
   const animate = !reducedMotion;
   const clickable = Boolean(onDateSelect);
+  const preview = previewDate && rows.find((row) => row.date === previewDate);
 
   const handleClick = (state) => {
     const date = state?.activeLabel || state?.activePayload?.[0]?.payload?.date;
@@ -247,6 +250,7 @@ export default function PerformanceChart({
               name="Akkumulert"
               radius={[2, 2, 0, 0]}
               maxBarSize={18}
+              animationDuration={450}
               isAnimationActive={animate}
             >
               {rows.map((row) => (
@@ -303,6 +307,21 @@ export default function PerformanceChart({
             />
           )}
 
+          {preview && (
+            <ReferenceLine yAxisId="main" x={preview.date} stroke={CHART.axis} strokeDasharray="3 3" isFront />
+          )}
+          {preview && (
+            <ReferenceDot
+              yAxisId="main"
+              x={preview.date}
+              y={preview.cumulative_pl}
+              r={5}
+              fill={CHART.background}
+              stroke={toneColor(preview.cumulative_pl)}
+              strokeWidth={2}
+              isFront
+            />
+          )}
           <ReferenceLine
             yAxisId="main"
             y={last}

@@ -204,7 +204,7 @@ function BetRow({ bet, currency, onOpen }) {
 export default function BetLedger({ bets, currency, onOpen, sort, onSort, view }) {
   if (view === 'grid') {
     return (
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="ledger-grid grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {bets.map((bet) => (
           <button
             key={bet.bet_id}
@@ -237,7 +237,7 @@ export default function BetLedger({ bets, currency, onOpen, sort, onSort, view }
   }
 
   return (
-    <div className="panel overflow-hidden">
+    <div className="panel animate-fade-in overflow-hidden">
       <table className="block w-full table-fixed text-left md:table" aria-label="Spill">
         <thead className="hidden border-b border-hairline bg-sunken/60 md:table-header-group">
           <tr>

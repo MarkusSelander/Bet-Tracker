@@ -205,7 +205,7 @@ function DashboardMetrics({ stats, previous, period, currency }) {
   const settled = won + lost + (stats.push_count || 0) + (stats.cashed_count || 0);
   const analysis = analyticsPath({ period });
   return (
-    <MetricRail columns="md:grid-cols-4" className="md:col-span-2 md:row-start-1">
+    <MetricRail columns="md:grid-cols-4" className="score-line rounded-none border-x-0 md:col-span-2 md:row-start-1">
       <Metric
         label="ROI"
         icon={Percent}
@@ -254,6 +254,7 @@ function DashboardMetrics({ stats, previous, period, currency }) {
 
 function Results({ stats, previous, period, currency, chartData }) {
   const navigate = useNavigate();
+  const [previewDate, setPreviewDate] = useState(null);
   const pl = stats.total_profit_loss || 0;
   const curve = curveSummary(chartData);
   const range = periodToRange(period);
@@ -262,28 +263,29 @@ function Results({ stats, previous, period, currency, chartData }) {
     <Panel aria-labelledby="hero-title" className="min-w-0 overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-1 pt-5 sm:px-6">
         <div>
-          <h2 id="hero-title" className="text-sm font-medium text-text-secondary">
+          <h2 id="hero-title" className="eyebrow">
             Resultat · {period} dager
           </h2>
-          <Link to={analysis} data-testid="profit-loss-card" className="mt-2 inline-block rounded-md">
+          <Link to={analysis} data-testid="profit-loss-card" className="result-total mt-2 inline-block rounded-md">
             <Money
+              key={pl}
               value={pl}
               currency={currency}
               signed
-              className="font-heading text-[clamp(1.75rem,9vw,2.5rem)] font-bold leading-none tracking-tight"
+              className="font-heading text-[clamp(1.75rem,9vw,2.85rem)] font-semibold leading-none tracking-[-0.045em]"
               unitClassName="ml-2 text-[0.45em] tracking-normal"
               fractionClassName="text-[0.6em] tracking-normal opacity-80"
             />
           </Link>
-          {previous && (
-            <div className="mt-2">
+          <div className="mt-2 min-h-5">
+            {previous && (
               <Delta
                 value={delta(pl, previous.total_profit_loss || 0)}
                 format={(value) => formatCurrency(value, currency, 0)}
                 context={`mot forrige ${period} dager`}
               />
-            </div>
-          )}
+            )}
+          </div>
         </div>
         {chartData.length > 0 && (
           <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs sm:gap-x-6">
@@ -307,6 +309,7 @@ function Results({ stats, previous, period, currency, chartData }) {
           data={chartData}
           currency={currency}
           height={218}
+          previewDate={previewDate}
           testId="dashboard-chart"
           onDateSelect={(date) => navigate(calendarPath({ date, month: String(date).slice(0, 7) }))}
         />
@@ -318,7 +321,14 @@ function Results({ stats, previous, period, currency, chartData }) {
         </TextLink>
       </div>
       <div className="border-t border-hairline bg-sunken/30 px-4 py-3.5 sm:px-6">
-        <HeatStrip from={range.from} to={range.to} rows={chartData} currency={currency} todayKey={localDateKey()} />
+        <HeatStrip
+          onPreview={setPreviewDate}
+          from={range.from}
+          to={range.to}
+          rows={chartData}
+          currency={currency}
+          todayKey={localDateKey()}
+        />
       </div>
     </Panel>
   );
@@ -331,7 +341,7 @@ export default function Dashboard() {
   const period = PERIODS.some(({ value }) => value === selected) ? selected : '30';
   const [detailBet, setDetailBet] = useState(null);
   const currency = user?.currency || 'NOK';
-  const { data: dashboard, isPending, refetch } = useDashboard(period);
+  const { data: dashboard, isPending, isPlaceholderData, refetch } = useDashboard(period);
   const { data: previous } = usePreviousDashboardSummary(period);
   const summary = dashboard?.summary;
   const recentBets = dashboard?.recent ?? [];
@@ -339,7 +349,12 @@ export default function Dashboard() {
   const { data: fullDetailBet } = useBet(detailBet?.bet_id, { enabled: missingComboLegs(detailBet) });
   const stats = summary?.stats;
   const chartData = Array.isArray(summary?.chart) ? summary.chart : [];
-  const summaryProps = { stats, currency, period, previous: previous?.stats };
+  const summaryProps = {
+    stats,
+    currency,
+    period: dashboard?.period || period,
+    previous: isPlaceholderData ? null : previous?.stats,
+  };
   const [exporting, setExporting] = useState(false);
 
   const exportPdf = async () => {
@@ -367,7 +382,7 @@ export default function Dashboard() {
         <>
           <Button
             variant="secondary"
-            disabled={!stats || exporting}
+            disabled={!stats || exporting || isPlaceholderData}
             onClick={exportPdf}
             data-testid="export-pdf-btn"
             aria-label="Eksporter PDF"
@@ -423,22 +438,29 @@ export default function Dashboard() {
   } else {
     content = (
       <>
-        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(252px,30%)] xl:gap-5">
+        <div
+          aria-busy={isPlaceholderData}
+          className="report-grid grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(252px,30%)] xl:gap-5"
+        >
           <Results {...summaryProps} chartData={chartData} />
           <DashboardMetrics {...summaryProps} />
           <Panel aria-labelledby="outcome-title" className="flex min-w-0 flex-col p-5">
             <SectionHeader
               id="outcome-title"
               title="Utfall"
-              action={<span className="text-xs text-text-muted">Siste {period} dager</span>}
+              action={<span className="text-xs text-text-muted">Siste {summaryProps.period} dager</span>}
             />
             <OutcomeBar
               className="mt-4 flex flex-1 flex-col justify-evenly gap-4 min-[380px]:max-md:flex-row min-[380px]:max-md:items-center min-[380px]:max-md:gap-5"
               items={outcomeItems(stats)}
-              linkFor={(item) => betsPath({ period, status: item.key })}
+              linkFor={(item) => betsPath({ period: summaryProps.period, status: item.key })}
               testId="dashboard-outcomes"
             >
-              <Link to={betsPath({ period })} data-testid="total-bets-card" className="group rounded text-center">
+              <Link
+                to={betsPath({ period: summaryProps.period })}
+                data-testid="total-bets-card"
+                className="group rounded text-center"
+              >
                 <span className="block font-heading text-3xl font-bold group-hover:text-primary figure">
                   {stats.total_bets || 0}
                 </span>

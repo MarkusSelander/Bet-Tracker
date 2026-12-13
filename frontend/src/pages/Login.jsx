@@ -114,26 +114,24 @@ export default function Login() {
         <img
           src={`${process.env.PUBLIC_URL}/pitch.webp`}
           fetchPriority="high"
-          className="absolute inset-0 -z-20 h-full w-full object-cover object-[50%_35%] hue-rotate-[28deg]"
+          className="login-photo absolute inset-0 -z-20 h-full w-full object-cover object-[50%_35%] hue-rotate-[28deg]"
           alt=""
         />
         <div
           className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(3,14,15,.55),transparent_35%,rgba(3,14,15,.06)_50%,rgba(3,14,15,.92))]"
           aria-hidden="true"
         />
-        <div className="flex items-center gap-3 font-heading text-xl font-extrabold tracking-tight lg:text-2xl">
+        <div className="brand-lockup flex items-center gap-2.5">
           <BrandMark className="lg:h-10 lg:w-10" />
           Bet-Tracker
         </div>
-        <p className="font-heading text-[clamp(1.875rem,8vw,3rem)] font-extrabold leading-[1.08] tracking-[-0.045em] text-white md:text-[clamp(2rem,4.3vw,5rem)]">
-          Alle spillene dine
-          <br />
-          <span className="text-primary-strong">på ett sted.</span>
+        <p className="login-headline font-display text-[clamp(2rem,10vw,3.5rem)] font-bold uppercase leading-[1.1] text-white md:text-[clamp(2.25rem,5.6vw,6.75rem)]">
+          <span>Alle spillene dine</span> <span className="text-primary-strong">på ett sted.</span>
         </p>
       </div>
       <section className="flex items-center justify-center px-6 py-10 sm:px-12" aria-labelledby="login-title">
-        <div className="w-full max-w-[388px]">
-          <h1 id="login-title" className="text-3xl font-bold tracking-tight lg:text-[38px] lg:leading-tight">
+        <div className="login-form w-full max-w-[388px]">
+          <h1 id="login-title" className="font-display text-[40px] font-bold uppercase leading-none lg:text-[52px]">
             Velkommen
           </h1>
           <p className="mt-3 text-[15px] leading-6 text-text-secondary lg:text-base">

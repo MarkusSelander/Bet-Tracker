@@ -451,7 +451,13 @@ export default function CalendarPage() {
             <div className="eyebrow hidden text-center md:block">Uke</div>
           </div>
 
-          <div ref={gridRef} className="space-y-1 sm:space-y-1.5" role="group" aria-label="Dager i måneden">
+          <div
+            key={dateFrom}
+            ref={gridRef}
+            className="calendar-grid space-y-1 sm:space-y-1.5"
+            role="group"
+            aria-label="Dager i måneden"
+          >
             {weekRows.map((row, rowIndex) => (
               <div
                 // eslint-disable-next-line react/no-array-index-key
@@ -491,7 +497,7 @@ export default function CalendarPage() {
             className="flex max-h-[34rem] flex-col overflow-hidden xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)]"
             data-testid="calendar-day-panel"
           >
-            <div className="shrink-0 border-b border-hairline p-5">
+            <div key={selectedDate} className="animate-fade-in shrink-0 border-b border-hairline p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="eyebrow mb-1.5">Valgt dag</p>

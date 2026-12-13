@@ -28,7 +28,7 @@ async function copyToken() {
   }
 }
 
-function DataTransfer() {
+function HistoryTransfer() {
   const [busy, setBusy] = useState('');
   const csv = useRef(null);
   const coolbet = useRef(null);
@@ -257,7 +257,7 @@ export default function SettingsPage() {
           </div>
         </section>
         <div className="space-y-5">
-          <DataTransfer />
+          <HistoryTransfer />
           <section className="panel p-5 sm:p-6">
             <h2 className="mb-2 text-base font-bold">Chrome-utvidelse</h2>
             <p className="mb-4 text-[13px] leading-5 text-text-secondary">

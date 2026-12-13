@@ -8,21 +8,6 @@ const ODDS_BOUNDS = {
   '3.01-5.00': { odds_min: 3.01, odds_max: 5 },
   '5.01+': { odds_min: 5.01, odds_max: undefined },
 };
-const FILTER_KEYS = [
-  'period',
-  'from',
-  'to',
-  'sport',
-  'status',
-  'bookie',
-  'tipster',
-  'league',
-  'ticketType',
-  'oddsRange',
-  'q',
-  'date',
-  'month',
-];
 const BETS_KEYS = [
   'period',
   'from',
@@ -38,17 +23,7 @@ const BETS_KEYS = [
 ];
 const ANALYTICS_KEYS = ['period', 'from', 'to', 'sport', 'bookie', 'tipster'];
 const CALENDAR_KEYS = ['date', 'month'];
-const EMPTY_FILTERS = FILTER_KEYS.reduce((acc, key) => {
-  acc[key] = '';
-  return acc;
-}, {});
-const PIE_STATUS = {
-  Vunnet: 'won',
-  Tapt: 'lost',
-  Push: 'push',
-  Cashout: 'cashed',
-  Åpne: 'pending',
-};
+const FILTER_KEYS = [...BETS_KEYS, ...CALENDAR_KEYS];
 const ODDS_RANGES = Object.keys(ODDS_BOUNDS);
 
 function toParams(input) {
@@ -60,14 +35,9 @@ function toParams(input) {
   return new URLSearchParams();
 }
 
-function emptyToAll(value) {
-  if (!value || value === 'all') return '';
-  return value;
-}
-
 function parseFilters(input) {
   const params = toParams(input);
-  const filters = { ...EMPTY_FILTERS };
+  const filters = {};
   FILTER_KEYS.forEach((key) => {
     filters[key] = params.get(key) || '';
   });
@@ -215,19 +185,12 @@ function pickInsight(rows, direction = 'best', minSettled = 5) {
   return direction === 'worst' ? sorted[0] : sorted[sorted.length - 1];
 }
 
-function pieStatus(name) {
-  return PIE_STATUS[name] || '';
-}
-
 export {
-  VALID_PERIODS,
   ODDS_RANGES,
-  EMPTY_FILTERS,
   parseFilters,
   toSearch,
   periodToRange,
   previousPeriodRange,
-  resolvedRange,
   oddsRangeToBounds,
   betsPath,
   analyticsPath,
@@ -237,7 +200,4 @@ export {
   toBetsApiSearch,
   filterBets,
   pickInsight,
-  pieStatus,
-  emptyToAll,
-  localDateKey,
 };

@@ -34,6 +34,7 @@ Professional betting analytics platform with real-time statistics and performanc
 ### Backend
 
 ```bash
+git submodule update --init --recursive
 cd backend
 
 # Install Python dependencies (includes the SofaScore scraper submodule)
@@ -41,7 +42,7 @@ pip install -r requirements.txt
 python -m patchright install chromium
 
 # Configure environment
-cp .env.example .env
+# Create backend/.env using the variables below
 # Edit .env with your MongoDB URL
 
 # Run server
@@ -56,7 +57,7 @@ Favoritter bruker SofaScore-scraperen i `backend/vendor/sofascore_scraper` inne 
 cd frontend
 
 # Install dependencies
-npm install
+npm ci
 
 # Configure environment
 # Edit .env with your backend URL
@@ -129,22 +130,15 @@ Health check: `/api/health`.
 - Backend runs on http://localhost:8000
 - API docs available at http://localhost:8000/docs
 
-## Testing Results
+## Checks
 
-📊 **91% Overall Success Rate**
-- Backend: 87.5% (14/16 endpoints working)
-- Frontend: 95% (23/24 features functional)
+Run these from the repository root after setup. The frontend command runs both Node and React component tests.
 
-## Design Enhancements
-
-🎨 Enhanced card hover states with glow effects
-🎨 Smooth stagger animations
-🎨 Professional table styling
-🎨 Sophisticated chart containers
-🎨 Enhanced form inputs with focus glows
-🎨 Animated sidebar navigation
-🎨 Badge enhancements for bet results
-🎨 Custom scrollbar and selection styling
+```bash
+(cd frontend && npm run lint && CI=true npm test -- --watchAll=false --runInBand && npm run build)
+(cd backend && PYTHON_DOTENV_DISABLED=1 MONGO_URL=mongodb://127.0.0.1:1 DB_NAME=bet_tracker_test python -m pytest tests -q)
+node --test extension/lib/*.test.js
+```
 
 ## License
 

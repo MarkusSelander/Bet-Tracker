@@ -1,17 +1,17 @@
 // Recharts needs literal colors; keep these in step with the tokens in index.css.
 export const CHART = {
-  positive: '#27D3A2',
+  positive: '#45E6AD',
   positiveSoft: '#6CEAC4',
   negative: '#F06A72',
   negativeSoft: '#FF9EA3',
   info: '#74AAFF',
   warning: '#F2B84B',
   neutral: '#95A3AA',
-  grid: '#242E34',
+  grid: '#253030',
   axis: '#8F9EA5',
   zero: '#3A4A52',
-  surface: '#11171B',
-  background: '#090D10',
+  surface: '#121919',
+  background: '#0B0F0F',
   text: '#F2F5F4',
 };
 
@@ -26,5 +26,5 @@ export const STATUS_COLORS = {
 export const AXIS_TICK = {
   fill: CHART.axis,
   fontSize: 11,
-  fontFamily: 'Inter, ui-sans-serif, sans-serif',
+  fontFamily: 'Inter Variable, ui-sans-serif, sans-serif',
 };

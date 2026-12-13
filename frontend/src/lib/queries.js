@@ -25,7 +25,7 @@ export function dashboardSearch(now = new Date(), period = '30') {
   return toAnalyticsApiSearch({ period }, now);
 }
 
-export function dashboardQueryOptions(period = '30') {
+function dashboardQueryOptions(period = '30') {
   const search = dashboardSearch(new Date(), period);
   const qs = search ? `?${search}` : '';
   return {
@@ -33,6 +33,7 @@ export function dashboardQueryOptions(period = '30') {
     queryFn: async () => {
       const payload = await fetchJson(`/api/dashboard${qs}`);
       return {
+        period,
         summary: payload?.summary ?? null,
         recent: asArray(payload?.recent),
         pending: asArray(payload?.pending),
@@ -43,7 +44,7 @@ export function dashboardQueryOptions(period = '30') {
 }
 
 export function useDashboard(period) {
-  return useQuery(dashboardQueryOptions(period));
+  return useQuery({ ...dashboardQueryOptions(period), placeholderData: keepPreviousData });
 }
 
 export function prefetchDashboard(client = queryClient) {
