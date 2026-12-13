@@ -1,15 +1,15 @@
 {
-  "short_name": "Bet Tracker",
-  "name": "Bet Tracker - Professional Betting Analytics",
+  "short_name": "Bet-Tracker",
+  "name": "Bet-Tracker",
   "icons": [
     {
-      "src": "favicon.ico",
-      "sizes": "64x64 32x32 24x24 16x16",
-      "type": "image/x-icon"
+      "src": "mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
     }
   ],
   "start_url": ".",
   "display": "standalone",
-  "theme_color": "#10B981",
-  "background_color": "#09090B"
+  "theme_color": "#090D10",
+  "background_color": "#090D10"
 }

@@ -33,12 +33,6 @@
     }
   }
 
-  function historyTotalPages(data) {
-    const value = data && (data.totalPages ?? data.total_pages ?? data.pageCount ?? data.numberOfPages);
-    const total = Number(value);
-    return total > 0 ? total : 0;
-  }
-
   async function fetchTickets(auth, knownIds, pendingIds, incompleteIds, fullHistory) {
     const resolvedAuth = (auth && auth.cbauth ? auth : null) || (await waitForPageAuth(8000));
     const headers = {
@@ -57,6 +51,7 @@
     const pending = new Set(pendingIds || []);
     const incomplete = new Set(incompleteIds || []);
     const all = [];
+    const seenIds = new Set();
     let page = 1;
     let historyComplete = false;
 
@@ -79,17 +74,17 @@
 
       const data = await response.json();
       const tickets = Array.isArray(data.tickets) ? data.tickets : [];
-      const seenBefore = new Set(CoolbetHistory.collectTicketIds(all));
-      if (CoolbetHistory.pageAlreadySeen(tickets, seenBefore)) {
+      if (CoolbetHistory.pageAlreadySeen(tickets, seenIds)) {
         historyComplete = Boolean(fullHistory);
         break;
       }
       all.push(...tickets);
+      for (const id of CoolbetHistory.collectTicketIds(tickets)) seenIds.add(id);
       const hasNextPage = CoolbetHistory.resolveHasNextPage(data, page, tickets);
       reportProgress({
         phase: "history",
         page,
-        totalPages: historyTotalPages(data),
+        totalPages: CoolbetHistory.historyTotalPages(data),
         hasNextPage,
         tickets: all.length,
       });
@@ -115,7 +110,6 @@
       await sleep(700);
     }
 
-    const seenIds = new Set(CoolbetHistory.collectTicketIds(all));
     const directPlan = CoolbetHistory.directTicketIds({
       seenIds,
       pendingIds,

@@ -19,13 +19,6 @@ test('niceTicks stays inside the data and keeps zero', () => {
   assert.deepEqual(scale.niceTicks(0, 0), [0]);
 });
 
-test('bandDomain puts zero in the middle of the bottom band', () => {
-  const [lo, hi] = scale.bandDomain(50, 0.2);
-  assert.equal(lo, -50);
-  assert.equal(hi, 450);
-  assert.equal((0 - lo) / (hi - lo), 0.1);
-});
-
 test('curveDomain always includes zero and pads both ends', () => {
   assert.deepEqual(scale.curveDomain(100, 500, { bottom: 0.5, top: 0.1 }), [-250, 550]);
 });

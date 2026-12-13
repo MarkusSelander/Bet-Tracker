@@ -14,12 +14,12 @@
 
     /* Lines */
     --border: 40 52 58;
-    --hairline: 29 39 44;
+    --hairline: 36 46 52;
 
     /* Text */
     --text-primary: 242 245 244;
-    --text-secondary: 149 163 170;
-    --text-muted: 122 137 144;
+    --text-secondary: 171 184 190;
+    --text-muted: 143 158 165;
 
     /* Signal colors */
     --primary: 39 211 162;
@@ -34,7 +34,7 @@
     /* shadcn/ui contract */
     --foreground: 242 245 244;
     --muted: 27 36 42;
-    --muted-foreground: 149 163 170;
+    --muted-foreground: 171 184 190;
     --input: 40 52 58;
     --ring: 39 211 162;
     --popover: 20 27 32;
@@ -105,7 +105,6 @@
   }
 
   input[type='date']::-webkit-calendar-picker-indicator {
-    filter: invert(0.75);
     cursor: pointer;
   }
 }
@@ -113,7 +112,7 @@
 @layer components {
   /* Small uppercase label used above metrics and sections */
   .eyebrow {
-    @apply font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-text-muted;
+    @apply font-mono text-[11px] font-medium uppercase leading-4 tracking-[0.08em] text-text-muted;
   }
 
   /* Figures: lining, tabular numerals so columns of money line up */
@@ -162,26 +161,6 @@
 
   .animate-fade-in {
     animation: bt-fade 0.24s var(--ease-out) backwards;
-  }
-
-  .animate-fade-in-up {
-    animation: bt-rise 0.32s var(--ease-out) backwards;
-  }
-
-  .stagger-1 {
-    animation-delay: 40ms;
-  }
-
-  .stagger-2 {
-    animation-delay: 80ms;
-  }
-
-  .stagger-3 {
-    animation-delay: 120ms;
-  }
-
-  .stagger-4 {
-    animation-delay: 160ms;
   }
 
   /* Prefixed: tailwindcss-animate owns `enter`/`exit`, and Radix popups rely on them for centering. */

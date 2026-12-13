@@ -39,8 +39,8 @@ export default function HeatStrip({ from, to, rows, currency, todayKey, classNam
 
   return (
     <div className={className}>
-      <div className="mb-2.5 flex items-center justify-between gap-3">
-        <span className="eyebrow">Dagsrytme</span>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <span className="eyebrow">Daglig resultat</span>
         <span className="text-[11px] text-text-muted figure">
           <span className="text-primary">{up}</span> opp · <span className="text-destructive">{down}</span> ned ·{' '}
           {days.length - active.length} uten spill
@@ -48,8 +48,10 @@ export default function HeatStrip({ from, to, rows, currency, todayKey, classNam
       </div>
       <TooltipProvider delayDuration={80} skipDelayDuration={0}>
         <div
-          className="grid gap-[3px]"
-          style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}
+          className={cn(
+            'grid gap-[3px]',
+            days.length === 7 ? 'grid-cols-7' : 'grid-cols-10 sm:grid-cols-[repeat(30,minmax(0,1fr))]'
+          )}
           data-testid="heat-strip"
         >
           {days.map((date, index) => {
@@ -71,7 +73,7 @@ export default function HeatStrip({ from, to, rows, currency, todayKey, classNam
                     tabIndex={index === days.length - 1 ? 0 : -1}
                     onKeyDown={(event) => focusDay(event, index)}
                     className={cn(
-                      'block h-7 rounded-[3px] border transition-[transform,border-color] duration-150 ease-out hover:-translate-y-px hover:border-text-secondary/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+                      'block h-6 rounded-[4px] border transition-[transform,border-color] duration-150 ease-out hover:-translate-y-px hover:border-text-secondary/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
                       row?.bets ? 'border-transparent' : 'border-hairline bg-sunken',
                       row?.bets && value === 0 && 'bg-elevated',
                       isToday && 'ring-1 ring-text-secondary/50 ring-offset-1 ring-offset-surface'
@@ -97,7 +99,7 @@ export default function HeatStrip({ from, to, rows, currency, todayKey, classNam
           })}
         </div>
       </TooltipProvider>
-      <div className="mt-1.5 flex justify-between text-[10.5px] text-text-muted figure">
+      <div className="mt-1.5 flex justify-between text-[11px] text-text-muted figure">
         <span>{formatShortDate(from)}</span>
         <span>{todayKey && to === todayKey ? 'I dag' : formatShortDate(to)}</span>
       </div>

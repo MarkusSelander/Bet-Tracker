@@ -2,7 +2,6 @@ const AUTH_TIMEOUT_MS = 10000;
 // Innlogging og registrering venter på at API-et skal våkne. Ett langt forsøk,
 // ikke flere korte som avbryter et kall som holder på å starte serveren.
 const AUTH_SUBMIT_TIMEOUT_MS = 60000;
-const AUTH_ATTEMPTS = 1;
 const TIMEOUT_MESSAGE = 'Forespørselen tok for lang tid';
 const SESSION_TOKEN_KEY = 'bet_tracker_session_token';
 
@@ -65,22 +64,11 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = AUTH_TIMEOUT_MS) 
   }
 }
 
-async function fetchAuth(url, options = {}, timeoutMs = AUTH_SUBMIT_TIMEOUT_MS) {
-  let lastError;
-  for (let attempt = 1; attempt <= AUTH_ATTEMPTS; attempt += 1) {
-    try {
-      return await fetchWithTimeout(url, options, timeoutMs);
-    } catch (error) {
-      lastError = error;
-      const canRetry = isAuthTimeoutError(error) && !options.signal?.aborted && attempt < AUTH_ATTEMPTS;
-      if (!canRetry) throw error;
-    }
-  }
-  throw lastError || new Error(TIMEOUT_MESSAGE);
+function fetchAuth(url, options = {}, timeoutMs = AUTH_SUBMIT_TIMEOUT_MS) {
+  return fetchWithTimeout(url, options, timeoutMs);
 }
 
 export {
-  AUTH_ATTEMPTS,
   AUTH_SUBMIT_TIMEOUT_MS,
   AUTH_TIMEOUT_MS,
   SESSION_TOKEN_KEY,

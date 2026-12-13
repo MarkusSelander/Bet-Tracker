@@ -1,5 +1,5 @@
-const { before, test } = require('node:test');
 const assert = require('node:assert/strict');
+const { before, test } = require('node:test');
 
 let buildCalendarModel;
 let buildYearModel;

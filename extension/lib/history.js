@@ -93,7 +93,7 @@
   }
 
   function collectTicketIds(tickets) {
-    return (tickets || []).map((ticket) => ticket.id).filter(Boolean);
+    return (tickets || []).map((ticket) => ticket?.id).filter(Boolean);
   }
 
   function collectKnownIdsFromBets(bets) {
@@ -199,7 +199,7 @@
   function pageAlreadySeen(tickets, seenIds) {
     const seen = seenIds instanceof Set ? seenIds : new Set(seenIds || []);
     if (seen.size === 0) return false;
-    const ids = (tickets || []).map((ticket) => ticket && ticket.id).filter(Boolean);
+    const ids = collectTicketIds(tickets);
     if (!ids.length) return false;
     return ids.every((id) => seen.has(id));
   }
@@ -408,15 +408,6 @@
     return parseTimestamp(state.lastSyncAt) || parseTimestamp(state.last_coolbet_sync_at);
   }
 
-  function latestBetCreatedAt(bets) {
-    let latest = null;
-    for (const bet of bets || []) {
-      const ts = parseTimestamp(bet && bet.created_at);
-      if (ts && (latest == null || ts > latest)) latest = ts;
-    }
-    return latest;
-  }
-
   function formatLastSync(ts) {
     const resolved = parseTimestamp(ts);
     if (!resolved) return "Sist synket: aldri";
@@ -502,9 +493,9 @@
     directTicketIds,
     formatLastSync,
     historyQuery,
+    historyTotalPages,
     historyUrl,
     importUrl,
-    latestBetCreatedAt,
     coolbetSessionKey,
     isCoolbetLoginRequest,
     loginPayload,

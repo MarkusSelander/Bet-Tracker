@@ -21,12 +21,12 @@ export function useUsdRate() {
   });
 }
 
-export function dashboardSearch(now = new Date()) {
-  return toAnalyticsApiSearch({ period: '30' }, now);
+export function dashboardSearch(now = new Date(), period = '30') {
+  return toAnalyticsApiSearch({ period }, now);
 }
 
-export function dashboardQueryOptions(now = new Date()) {
-  const search = dashboardSearch(now);
+export function dashboardQueryOptions(period = '30') {
+  const search = dashboardSearch(new Date(), period);
   const qs = search ? `?${search}` : '';
   return {
     queryKey: queryKeys.dashboard(search),
@@ -42,34 +42,27 @@ export function dashboardQueryOptions(now = new Date()) {
   };
 }
 
-export function useDashboard() {
-  return useQuery(dashboardQueryOptions());
+export function useDashboard(period) {
+  return useQuery(dashboardQueryOptions(period));
 }
 
 export function prefetchDashboard(client = queryClient) {
   return client.prefetchQuery(dashboardQueryOptions());
 }
 
-export function useAnalyticsSummary(search) {
+export function useAnalyticsSummary(search, keepPrevious = true) {
   const qs = search ? `?${search}` : '';
   return useQuery({
     queryKey: queryKeys.analyticsSummary(search),
     queryFn: () => fetchJson(`/api/analytics/summary${qs}`),
     staleTime: STALE_STATS_MS,
-    placeholderData: keepPreviousData,
+    placeholderData: keepPrevious ? keepPreviousData : undefined,
   });
 }
 
-/** Summary for the window right before the dashboard's last-30-days, for period-over-period deltas. */
-export function usePreviousDashboardSummary(now = new Date()) {
-  const range = previousPeriodRange('30', now);
-  const search = toAnalyticsApiSearch({ period: 'custom', from: range.from, to: range.to }, now);
-  const qs = `?${search}`;
-  return useQuery({
-    queryKey: queryKeys.analyticsSummary(search),
-    queryFn: () => fetchJson(`/api/analytics/summary${qs}`),
-    staleTime: STALE_STATS_MS,
-  });
+export function usePreviousDashboardSummary(period) {
+  const range = previousPeriodRange(period);
+  return useAnalyticsSummary(toAnalyticsApiSearch({ period: 'custom', ...range }), false);
 }
 
 export function useBets(search) {
@@ -89,23 +82,6 @@ export function useBet(betId, { enabled = true } = {}) {
     queryKey: queryKeys.bet(betId),
     queryFn: () => fetchJson(`/api/bets/${encodeURIComponent(betId)}`),
     enabled: Boolean(betId) && enabled,
-    staleTime: STALE_LIST_MS,
-  });
-}
-
-export function useRecentBets(limit = 8) {
-  return useQuery({
-    queryKey: queryKeys.recentBets(limit),
-    queryFn: async () => asArray(await fetchJson(`/api/bets/recent?limit=${limit}&include_legs=true`)),
-    staleTime: STALE_LIST_MS,
-  });
-}
-
-export function usePendingBets(limit) {
-  const search = limit ? `status=pending&limit=${limit}&include_legs=true` : 'status=pending&include_legs=true';
-  return useQuery({
-    queryKey: queryKeys.pendingBets(limit || 'all'),
-    queryFn: async () => asArray(await fetchJson(`/api/bets?${search}`)),
     staleTime: STALE_LIST_MS,
   });
 }

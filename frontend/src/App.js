@@ -1,6 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { lazy } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
 import { Toaster } from './components/ui/sonner';
@@ -16,6 +16,11 @@ const CalendarPage = lazy(() => import('./pages/CalendarPage'));
 const Dashboard = lazy(loadDashboard);
 const FavoritesPage = lazy(() => import('./pages/FavoritesPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+
+function DashboardRedirect() {
+  const { search, hash } = useLocation();
+  return <Navigate to={{ pathname: '/dashboard', search, hash }} replace />;
+}
 
 function App() {
   return (
@@ -34,7 +39,7 @@ function App() {
                 </ProtectedRoute>
               }
             >
-              <Route path="/" element={<Dashboard />} />
+              <Route index element={<DashboardRedirect />} />
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/bets" element={<BetsPage />} />
               <Route path="/calendar" element={<CalendarPage />} />

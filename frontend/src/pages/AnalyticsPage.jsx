@@ -1,13 +1,13 @@
 import { ArrowUpRight, FileDown, Landmark, Target, TrendingDown, Trophy } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import DailyResultChart from '../components/DailyResultChart';
 import DailyTurnoverChart from '../components/DailyTurnoverChart';
 import { SplitBar, ZeroMeter } from '../components/ds/Metric';
 import Money from '../components/ds/Money';
-import OutcomeBar from '../components/ds/OutcomeBar';
-import { Panel, SectionHeader, TextLink } from '../components/ds/Section';
+import OutcomeBar, { outcomeItems } from '../components/ds/OutcomeBar';
+import { LoadError, Panel, SectionHeader, TextLink } from '../components/ds/Section';
 import Segmented from '../components/ds/Segmented';
 import PageHeader from '../components/PageHeader';
 import PerformanceChart, { PerformanceLegend } from '../components/PerformanceChart';
@@ -18,8 +18,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs'
 import { betsPath, calendarPath, chartQuery, parseFilters, pickInsight, toSearch } from '../lib/filters';
 import { formatCurrency, formatPercent } from '../lib/format';
 import { useAnalyticsSummary } from '../lib/queries';
-import { STATUS_COLORS } from '../lib/theme';
-import { curveSummary, maxAbs } from '../lib/tone';
+import { curveSummary, maxAbs, toneTextClass } from '../lib/tone';
 import { cn } from '../lib/utils';
 
 const PERIODS = [
@@ -50,12 +49,6 @@ const BREAKDOWNS = [
   { value: 'tipster', label: 'Tipster', key: 'tipsters', empty: 'Ingen tipsterdata', filter: 'tipster' },
   { value: 'type', label: 'Type', key: 'ticket_types', empty: 'Ingen typedata', filter: 'ticketType' },
 ];
-
-function signedClass(value) {
-  if (value > 0) return 'text-primary';
-  if (value < 0) return 'text-destructive';
-  return '';
-}
 
 function periodLabel(filters) {
   if (filters.period === 'custom' && (filters.from || filters.to)) {
@@ -205,7 +198,7 @@ function BreakdownTable({ nameHeader, rows, empty, currency, rowTo }) {
                           style={{ width: `${width}%` }}
                         />
                       </span>
-                      <span className={cn('w-16 text-right text-[13px] font-medium figure', signedClass(roi))}>
+                      <span className={cn('w-16 text-right text-[13px] font-medium figure', toneTextClass(roi))}>
                         {formatPercent(roi, 1, { signed: true })}
                       </span>
                     </span>
@@ -242,7 +235,14 @@ export default function AnalyticsPage() {
   const currency = user?.currency || 'NOK';
   const period = filters.period || 'all';
   const summarySearch = chartQuery(filters);
-  const { data: summary, isPending, isError, isFetching } = useAnalyticsSummary(summarySearch);
+  const {
+    data: summary,
+    isPending,
+    isError,
+    isFetching,
+    refetch,
+    isPlaceholderData,
+  } = useAnalyticsSummary(summarySearch);
   const stats = summary?.stats && !Array.isArray(summary.stats) ? summary.stats : null;
   const chartData = useMemo(() => asRows(summary?.chart), [summary]);
   const curve = useMemo(() => curveSummary(chartData), [chartData]);
@@ -256,12 +256,7 @@ export default function AnalyticsPage() {
   const bookieOptions = uniqueNames(summary?.bookie_options, filters.bookie);
   const tipsterOptions = uniqueNames(summary?.tipster_options, filters.tipster);
   const spillPath = betsPath(filters);
-  const settledPath = betsPath(filters);
   const streakPath = betsPath({ ...filters, period: '', from: '', to: '' });
-
-  useEffect(() => {
-    if (isError && !summary) toast.error('Kunne ikke laste analyse');
-  }, [isError, summary]);
 
   const patchFilters = (patch) => {
     const next = { ...filters, ...patch };
@@ -279,13 +274,8 @@ export default function AnalyticsPage() {
 
   if (isPending && !summary) return <AnalyticsSkeleton />;
 
-  const outcomes = [
-    { key: 'won', name: 'Vunnet', value: stats?.won_count || 0, color: STATUS_COLORS.won },
-    { key: 'lost', name: 'Tapt', value: stats?.lost_count || 0, color: STATUS_COLORS.lost },
-    { key: 'push', name: 'Push', value: stats?.push_count || 0, color: STATUS_COLORS.push },
-    { key: 'cashed', name: 'Cashout', value: stats?.cashed_count || 0, color: STATUS_COLORS.cashed },
-    { key: 'pending', name: 'Åpne', value: stats?.pending_count || 0, color: STATUS_COLORS.pending },
-  ];
+  if (isError && !summary) return <LoadError title="Kunne ikke laste analysen" retry={refetch} />;
+  const outcomes = outcomeItems(stats);
   const pl = stats?.total_profit_loss || 0;
   const roi = stats?.roi || 0;
   const avgStake = (stats?.total_stake || 0) / (stats?.total_bets || 1);
@@ -328,25 +318,26 @@ export default function AnalyticsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow={`Analyse · ${periodLabel(filters)}`}
         title="Analyse"
-        subtitle="Resultat fordelt på tid, sport og odds"
         testId="analytics-title"
         action={
-          <Button variant="secondary" size="sm" onClick={exportPdf} data-testid="export-analytics-pdf-btn">
+          <Button
+            variant="secondary"
+            disabled={isPlaceholderData}
+            onClick={exportPdf}
+            data-testid="export-analytics-pdf-btn"
+          >
             <FileDown />
             Eksporter PDF
           </Button>
         }
       />
 
-      <section
-        aria-label="Filtre"
-        className="z-20 -mx-4 space-y-3 border-y border-hairline bg-background px-4 py-3 sm:-mx-6 sm:px-6 lg:sticky lg:top-0 lg:-mx-10 lg:px-10"
-      >
+      <section aria-label="Filtre" className="z-20 space-y-3 bg-background lg:sticky lg:top-0 lg:py-2">
         <div className="flex flex-wrap items-center gap-2">
           <Segmented
             label="Periode"
+            className="max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:px-1"
             options={PERIODS.map((item) => ({ ...item, testId: `analytics-period-${item.value}` }))}
             value={period}
             onChange={(value) => patchFilters({ period: value === 'all' ? '' : value })}
@@ -357,8 +348,9 @@ export default function AnalyticsPage() {
             onValueChange={(value) => patchFilters({ sport: value === 'all' ? '' : value })}
           >
             <SelectTrigger
-              className="h-9 w-auto min-w-[136px] data-[active=true]:border-primary/40 data-[active=true]:bg-primary/[0.06]"
+              className="h-9 w-auto max-w-full min-w-[136px] max-sm:flex-1 data-[active=true]:border-primary/40 data-[active=true]:bg-primary/[0.06]"
               data-active={Boolean(filters.sport)}
+              aria-label="Sport"
               data-testid="analytics-sport-filter"
             >
               <SelectValue placeholder="Sport" />
@@ -377,8 +369,9 @@ export default function AnalyticsPage() {
             onValueChange={(value) => patchFilters({ bookie: value === 'all' ? '' : value })}
           >
             <SelectTrigger
-              className="h-9 w-auto min-w-[136px] data-[active=true]:border-primary/40 data-[active=true]:bg-primary/[0.06]"
+              className="h-9 w-auto max-w-full min-w-[136px] max-sm:flex-1 data-[active=true]:border-primary/40 data-[active=true]:bg-primary/[0.06]"
               data-active={Boolean(filters.bookie)}
+              aria-label="Bookmaker"
               data-testid="analytics-bookie-filter"
             >
               <SelectValue placeholder="Bookie" />
@@ -397,8 +390,9 @@ export default function AnalyticsPage() {
             onValueChange={(value) => patchFilters({ tipster: value === 'all' ? '' : value })}
           >
             <SelectTrigger
-              className="h-9 w-auto min-w-[136px] data-[active=true]:border-primary/40 data-[active=true]:bg-primary/[0.06]"
+              className="h-9 w-auto max-w-full min-w-[136px] max-sm:flex-1 data-[active=true]:border-primary/40 data-[active=true]:bg-primary/[0.06]"
               data-active={Boolean(filters.tipster)}
+              aria-label="Tipster"
               data-testid="analytics-tipster-filter"
             >
               <SelectValue placeholder="Tipster" />
@@ -495,7 +489,7 @@ export default function AnalyticsPage() {
                 Akkumulert resultat · {periodLabel(filters)}
               </p>
               <Link
-                to={settledPath}
+                to={spillPath}
                 data-testid="analytics-kpi-result"
                 className="mt-3 inline-block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
               >
@@ -556,16 +550,16 @@ export default function AnalyticsPage() {
           <div className="divide-y divide-hairline">
             <KpiRow
               label="ROI"
-              to={settledPath}
+              to={spillPath}
               testId="analytics-kpi-roi"
-              value={<span className={signedClass(roi)}>{formatPercent(roi, 1, { signed: true })}</span>}
+              value={<span className={toneTextClass(roi)}>{formatPercent(roi, 1, { signed: true })}</span>}
               hint={`på ${formatCurrency(stats?.total_stake || 0, currency, 0)} oppgjort`}
             >
               <ZeroMeter value={roi} label={`ROI ${formatPercent(roi)}`} />
             </KpiRow>
             <KpiRow
               label="Treffprosent"
-              to={settledPath}
+              to={spillPath}
               testId="analytics-kpi-winrate"
               value={formatPercent(stats?.win_rate || 0)}
               hint={
@@ -583,7 +577,7 @@ export default function AnalyticsPage() {
             </KpiRow>
             <KpiRow
               label="Snittinnsats"
-              to={settledPath}
+              to={spillPath}
               testId="analytics-kpi-avg-stake"
               value={<Money value={avgStake} currency={currency} />}
               hint={`${stats?.total_bets || 0} spill i utvalget`}

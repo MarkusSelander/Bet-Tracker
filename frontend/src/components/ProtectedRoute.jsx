@@ -1,4 +1,3 @@
-import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import BrandMark from './BrandMark';
@@ -8,7 +7,7 @@ export default function ProtectedRoute({ children }) {
   const location = useLocation();
 
   if (user) {
-    return React.cloneElement(children, { user });
+    return children;
   }
 
   // Lagret token eller en Firebase-økt som fortsatt leses skal ikke vise

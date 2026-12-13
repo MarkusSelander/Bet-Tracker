@@ -93,16 +93,16 @@ test('parseFilters roundtrips through toSearch', () => {
 });
 
 test('previousPeriodRange is the same-length window just before the period', () => {
-  assert.deepEqual(previousPeriodRange('30', NOW), { from: '2026-07-11', to: '2026-08-10' });
-  assert.deepEqual(previousPeriodRange('7', NOW), { from: '2026-08-26', to: '2026-09-02' });
+  assert.deepEqual(previousPeriodRange('30', NOW), { from: '2026-07-13', to: '2026-08-11' });
+  assert.deepEqual(previousPeriodRange('7', NOW), { from: '2026-08-28', to: '2026-09-03' });
   assert.equal(previousPeriodRange('all', NOW), null);
 });
 
 test('periodToRange maps numbered periods to inclusive local dates', () => {
   assert.deepEqual(periodToRange('all', NOW), { from: '', to: '' });
   assert.deepEqual(periodToRange('', NOW), { from: '', to: '' });
-  assert.deepEqual(periodToRange('7', NOW), { from: '2026-09-03', to: '2026-09-10' });
-  assert.deepEqual(periodToRange('30', NOW), { from: '2026-08-11', to: '2026-09-10' });
+  assert.deepEqual(periodToRange('7', NOW), { from: '2026-09-04', to: '2026-09-10' });
+  assert.deepEqual(periodToRange('30', NOW), { from: '2026-08-12', to: '2026-09-10' });
   assert.deepEqual(periodToRange('custom', NOW, { from: '2026-01-01', to: '2026-02-01' }), {
     from: '2026-01-01',
     to: '2026-02-01',
@@ -143,7 +143,7 @@ test('toAnalyticsApiSearch sends date_from/to and omits days for all', () => {
   assert.equal(toAnalyticsApiSearch({ period: '' }, NOW), '');
   assert.equal(
     toAnalyticsApiSearch({ period: '30', sport: 'Football', bookie: 'Coolbet', tipster: 'Ada' }, NOW),
-    'date_from=2026-08-11&date_to=2026-09-10&sport=Football&bookie=Coolbet&tipster=Ada'
+    'date_from=2026-08-12&date_to=2026-09-10&sport=Football&bookie=Coolbet&tipster=Ada'
   );
   assert.ok(!toAnalyticsApiSearch({ period: 'all' }, NOW).includes('days'));
   assert.ok(!toAnalyticsApiSearch({ period: '30' }, NOW).includes('days'));
@@ -154,7 +154,7 @@ test('chartQuery sends days=all for period all so the chart is all-time', () => 
   assert.equal(chartQuery({ period: '' }, NOW), 'days=all');
   assert.equal(
     chartQuery({ period: '30', sport: 'Football' }, NOW),
-    'date_from=2026-08-11&date_to=2026-09-10&sport=Football'
+    'date_from=2026-08-12&date_to=2026-09-10&sport=Football'
   );
   assert.equal(
     chartQuery({ period: 'custom', from: '2026-01-01', to: '2026-02-01' }, NOW),
@@ -177,7 +177,7 @@ test('toBetsApiSearch maps ticket type and odds range', () => {
       { period: '7', sport: 'Football', league: 'Eliteserien', ticketType: 'combo', oddsRange: '1.51-2.00' },
       NOW
     ),
-    'date_from=2026-09-03&date_to=2026-09-10&sport=Football&league=Eliteserien&ticket_type=combo&odds_min=1.51&odds_max=2'
+    'date_from=2026-09-04&date_to=2026-09-10&sport=Football&league=Eliteserien&ticket_type=combo&odds_min=1.51&odds_max=2'
   );
   assert.equal(toBetsApiSearch({ oddsRange: '5.01+' }, NOW), 'odds_min=5.01');
   assert.equal(toBetsApiSearch({ status: 'pending' }, NOW), 'status=pending');
@@ -240,4 +240,17 @@ test('pieStatus maps Norwegian slice names', () => {
   assert.equal(pieStatus('Tapt'), 'lost');
   assert.equal(pieStatus('Åpne'), 'pending');
   assert.equal(pieStatus('Cashout'), 'cashed');
+});
+
+test('numbered periods include today and cover the stated number of calendar days', async () => {
+  const { eachDay } = await import('./calendar.js');
+  for (const period of ['7', '30', '90', '365']) {
+    for (const date of [new Date(2026, 0, 1), new Date(2024, 2, 12), new Date(2026, 10, 2)]) {
+      const current = periodToRange(period, date);
+      const previous = previousPeriodRange(period, date);
+      assert.equal(eachDay(current.from, current.to).length, Number(period));
+      assert.equal(eachDay(previous.from, previous.to).length, Number(period));
+      assert.equal(eachDay(previous.to, current.from).length, 2);
+    }
+  }
 });

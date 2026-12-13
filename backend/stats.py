@@ -1,8 +1,10 @@
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 
 SETTLED_STATUSES = {"won", "lost", "push", "cashed"}
+EXACT_FILTERS = ("sport", "bookie", "tipster", "league", "ticket_type", "status")
 ODDS_BUCKETS = [
     {"name": "1.00-1.50", "min": 1.0, "max": 1.5},
     {"name": "1.51-2.00", "min": 1.51, "max": 2.0},
@@ -16,15 +18,14 @@ def _has_value(value: Any) -> bool:
     return value is not None and value != ""
 
 
+def _exact_filters(filters: Dict[str, Any]) -> Dict[str, Any]:
+    return {key: filters[key] for key in EXACT_FILTERS if _has_value(filters.get(key))}
+
+
 def filter_bets(bets: List[Dict[str, Any]], **filters: Any) -> List[Dict[str, Any]]:
     date_from = filters.get("date_from")
     date_to = filters.get("date_to")
-    sport = filters.get("sport")
-    bookie = filters.get("bookie")
-    tipster = filters.get("tipster")
-    league = filters.get("league")
-    ticket_type = filters.get("ticket_type")
-    status = filters.get("status")
+    exact = _exact_filters(filters)
     odds_min = filters.get("odds_min")
     odds_max = filters.get("odds_max")
 
@@ -34,18 +35,9 @@ def filter_bets(bets: List[Dict[str, Any]], **filters: Any) -> List[Dict[str, An
             return False
         if _has_value(date_to) and bet_date > date_to:
             return False
-        if _has_value(sport) and bet.get("sport") != sport:
-            return False
-        if _has_value(bookie) and bet.get("bookie") != bookie:
-            return False
-        if _has_value(tipster) and bet.get("tipster") != tipster:
-            return False
-        if _has_value(league) and bet.get("league") != league:
-            return False
-        if _has_value(ticket_type) and bet.get("ticket_type") != ticket_type:
-            return False
-        if _has_value(status) and bet.get("status") != status:
-            return False
+        for key, value in exact.items():
+            if bet.get(key) != value:
+                return False
         odds = bet.get("odds")
         if odds_min is not None and (odds is None or odds < odds_min):
             return False
@@ -67,10 +59,7 @@ def bets_mongo_query(user_id: str, **filters: Any) -> Dict[str, Any]:
         if _has_value(date_to):
             date_q["$lte"] = date_to
         query["date"] = date_q
-    for field in ("sport", "bookie", "tipster", "league", "ticket_type", "status"):
-        value = filters.get(field)
-        if _has_value(value):
-            query[field] = value
+    query.update(_exact_filters(filters))
     odds_min = filters.get("odds_min")
     odds_max = filters.get("odds_max")
     if odds_min is not None or odds_max is not None:
@@ -83,9 +72,9 @@ def bets_mongo_query(user_id: str, **filters: Any) -> Dict[str, Any]:
     return query
 
 
-def unique_names(rows: List[Dict[str, Any]]) -> List[str]:
-    names = sorted({row.get("name") for row in rows if row.get("name")})
-    return names
+def _filter_options(bets: List[Dict[str, Any]], field: str, *, skip_empty: bool = False) -> List[str]:
+    # Match compute_breakdown's labels without calculating and sorting every group's ROI.
+    return sorted({bet.get(field) or "Unknown" for bet in bets if not skip_empty or bet.get(field)})
 
 
 def build_analytics_summary(
@@ -102,9 +91,9 @@ def build_analytics_summary(
         "bookmakers": compute_breakdown(bets, "bookie"),
         "tipsters": compute_breakdown(bets, "tipster", skip_empty=True),
         "ticket_types": compute_breakdown(bets, "ticket_type"),
-        "sport_options": unique_names(compute_breakdown(option_bets, "sport")),
-        "bookie_options": unique_names(compute_breakdown(option_bets, "bookie")),
-        "tipster_options": unique_names(compute_breakdown(option_bets, "tipster", skip_empty=True)),
+        "sport_options": _filter_options(option_bets, "sport"),
+        "bookie_options": _filter_options(option_bets, "bookie"),
+        "tipster_options": _filter_options(option_bets, "tipster", skip_empty=True),
     }
 
 
@@ -118,7 +107,6 @@ def _empty_group(name: str) -> Dict[str, Any]:
         "lost": 0,
         "push": 0,
         "pending": 0,
-        "cashed": 0,
     }
 
 
@@ -128,16 +116,8 @@ def _accumulate(group: Dict[str, Any], bet: Dict[str, Any]) -> None:
     if status in SETTLED_STATUSES:
         group["stake"] += bet.get("stake", 0) or 0
         group["result"] += bet.get("result", 0) or 0
-    if status == "won":
-        group["won"] += 1
-    elif status == "lost":
-        group["lost"] += 1
-    elif status == "push":
-        group["push"] += 1
-    elif status == "pending":
-        group["pending"] += 1
-    elif status == "cashed":
-        group["cashed"] += 1
+    if status in ("won", "lost", "push", "pending"):
+        group[status] += 1
 
 
 def _finalize_group(group: Dict[str, Any]) -> Dict[str, Any]:
@@ -258,46 +238,34 @@ def compute_stats(all_bets: List[Dict[str, Any]]) -> Dict[str, Any]:
     total_stake = sum(bet.get("stake", 0) for bet in settled)
     total_profit_loss = sum(bet.get("result", 0) for bet in settled)
 
-    won_bets = [bet for bet in all_bets if bet.get("status") == "won"]
-    lost_bets = [bet for bet in all_bets if bet.get("status") == "lost"]
-    push_bets = [bet for bet in all_bets if bet.get("status") == "push"]
-    pending_bets = [bet for bet in all_bets if bet.get("status") == "pending"]
-    cashed_bets = [bet for bet in all_bets if bet.get("status") == "cashed"]
-
+    counts = Counter(bet.get("status") for bet in all_bets)
     current_streak = 0
     current_streak_type: Optional[str] = None
     best_win_streak = 0
     worst_loss_streak = 0
-    temp_win_streak = 0
-    temp_loss_streak = 0
-
     for bet in sorted(all_bets, key=_bet_chrono_key):
         status = bet.get("status")
+        if status not in ("won", "lost"):
+            continue
+        current_streak = current_streak + 1 if status == current_streak_type else 1
+        current_streak_type = status
         if status == "won":
-            temp_win_streak += 1
-            temp_loss_streak = 0
-            current_streak = temp_win_streak
-            current_streak_type = "won"
-            best_win_streak = max(best_win_streak, temp_win_streak)
-        elif status == "lost":
-            temp_loss_streak += 1
-            temp_win_streak = 0
-            current_streak = temp_loss_streak
-            current_streak_type = "lost"
-            worst_loss_streak = max(worst_loss_streak, temp_loss_streak)
+            best_win_streak = max(best_win_streak, current_streak)
+        else:
+            worst_loss_streak = max(worst_loss_streak, current_streak)
 
-    decided = len(won_bets) + len(lost_bets)
+    decided = counts["won"] + counts["lost"]
     return {
         "total_bets": len(all_bets),
         "total_stake": total_stake,
         "total_profit_loss": total_profit_loss,
         "roi": (total_profit_loss / total_stake * 100) if total_stake > 0 else 0,
-        "won_count": len(won_bets),
-        "lost_count": len(lost_bets),
-        "push_count": len(push_bets),
-        "pending_count": len(pending_bets),
-        "cashed_count": len(cashed_bets),
-        "win_rate": (len(won_bets) / decided * 100) if decided > 0 else 0,
+        "won_count": counts["won"],
+        "lost_count": counts["lost"],
+        "push_count": counts["push"],
+        "pending_count": counts["pending"],
+        "cashed_count": counts["cashed"],
+        "win_rate": (counts["won"] / decided * 100) if decided > 0 else 0,
         "current_streak": current_streak,
         "current_streak_type": current_streak_type,
         "best_win_streak": best_win_streak,

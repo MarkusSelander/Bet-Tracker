@@ -32,6 +32,7 @@ from sofascore_favorites import (
     public_team,
     search_favorites as search_sofascore,
 )
+from sport_detection import detect_sport_from_game
 from stats import (
     bets_mongo_query,
     build_analytics_summary,
@@ -78,6 +79,17 @@ api_router = APIRouter(prefix="/api")
 # TheSportsDB API configuration
 SPORTSDB_API_KEY = "3"  # Free tier key
 SPORTSDB_BASE_URL = "https://www.thesportsdb.com/api/v1/json"
+SPORTSDB_CATEGORIES = {
+    "Soccer": "Football",
+    "Basketball": "Basketball",
+    "Ice Hockey": "Ice Hockey",
+    "American Football": "American Football",
+    "Baseball": "Baseball",
+    "Tennis": "Tennis",
+    "Handball": "Handball",
+    "Volleyball": "Volleyball",
+    "Esports": "Esports",
+}
 
 LIST_PROJECTION = {"_id": 0, "legs": 0}
 FULL_PROJECTION = {"_id": 0}
@@ -111,34 +123,9 @@ async def query_sportsdb_team(team_name: str) -> Optional[str]:
             data = response.json()
             teams = data.get("teams")
 
-            if teams and len(teams) > 0:
-                # Get the first match
-                team = teams[0]
-                sport = team.get("strSport", "").strip()
-
-                # Map TheSportsDB sport names to our sport categories
-                sport_mapping = {
-                    "Soccer": "Football",
-                    "Basketball": "Basketball",
-                    "Ice Hockey": "Ice Hockey",
-                    "American Football": "American Football",
-                    "Baseball": "Baseball",
-                    "Tennis": "Tennis",
-                    "Handball": "Handball",
-                    "Volleyball": "Volleyball",
-                    "Esports": "Esports",
-                    "Fighting": "Other",
-                    "Rugby": "Other",
-                    "Cricket": "Other",
-                    "Golf": "Other",
-                    "Motorsport": "Other",
-                    "Cycling": "Other",
-                    "Darts": "Other",
-                    "Snooker": "Other",
-                }
-
-                result = sport_mapping.get(sport, "Other")
-
+            if teams:
+                sport = teams[0].get("strSport", "").strip()
+                result = SPORTSDB_CATEGORIES.get(sport, "Other")
                 sportsdb_cache.set(cache_key, result)
                 return result
     except Exception as e:
@@ -178,342 +165,6 @@ async def detect_sport_from_game_async(game_name: str) -> str:
 
     # Fallback to local pattern matching
     return detect_sport_from_game(game_name)
-
-
-# Sport detection function
-def detect_sport_from_game(game_name: str) -> str:
-    """
-    Detect the correct sport based on the game name.
-    Ignores any existing sport value and determines sport from team/player names.
-
-    Returns one of: Football, Basketball, Tennis, Ice Hockey, Baseball, 
-                   American Football, Esports, Handball, Volleyball, Other
-    """
-    if not game_name:
-        return "Other"
-
-    game_lower = game_name.lower()
-
-    # Basketball - NBA teams (all 30 teams)
-    basketball_nba = [
-        # Atlantic Division
-        'celtics', 'nets', '76ers', 'sixers', 'knicks', 'raptors',
-        # Central Division
-        'bulls', 'cavaliers', 'cavs', 'pistons', 'pacers', 'bucks',
-        # Southeast Division
-        'hawks', 'heat', 'hornets', 'magic', 'wizards',
-        # Northwest Division
-        'nuggets', 'timberwolves', 'thunder', 'trail blazers', 'blazers', 'jazz',
-        # Pacific Division
-        'warriors', 'clippers', 'lakers', 'suns', 'kings',
-        # Southwest Division
-        'mavericks', 'mavs', 'rockets', 'grizzlies', 'pelicans', 'spurs'
-    ]
-
-    # Basketball - EuroLeague and international
-    basketball_international = [
-        'real madrid', 'barcelona', 'barca', 'olympiacos', 'panathinaikos',
-        'fenerbahce', 'fener', 'cska moscow', 'cska', 'zalgiris', 'kaunas',
-        'maccabi', 'tel aviv', 'efes', 'anadolu efes', 'bayern munich',
-        'olimpia milano', 'armani', 'virtus bologna', 'virtus', 'asvel',
-        'monaco', 'baskonia', 'vitoria', 'partizan', 'red star', 'crvena zvezda'
-    ]
-
-    # Basketball - indicators
-    basketball_keywords = ['nba', 'euroleague',
-                           'ncaa basketball', 'march madness']
-
-    # American Football - NFL teams (all 32 teams)
-    american_football_nfl = [
-        # AFC East
-        'patriots', 'bills', 'dolphins', 'jets',
-        # AFC North
-        'ravens', 'bengals', 'browns', 'steelers',
-        # AFC South
-        'texans', 'colts', 'jaguars', 'jags', 'titans',
-        # AFC West
-        'broncos', 'chiefs', 'raiders', 'chargers',
-        # NFC East
-        'cowboys', 'giants', 'eagles', 'commanders', 'washington',
-        # NFC North
-        'bears', 'lions', 'packers', 'vikings',
-        # NFC South
-        'falcons', 'panthers', 'saints', 'buccaneers', 'bucs',
-        # NFC West
-        'cardinals', 'rams', '49ers', 'niners', 'seahawks'
-    ]
-
-    # American Football - indicators
-    american_football_keywords = [
-        'nfl', 'ncaa football', 'college football', 'super bowl']
-
-    # Ice Hockey - NHL teams (all 32 teams)
-    ice_hockey_nhl = [
-        # Atlantic Division
-        'bruins', 'sabres', 'red wings', 'panthers', 'canadiens', 'habs',
-        'senators', 'lightning', 'maple leafs', 'leafs',
-        # Metropolitan Division
-        'hurricanes', 'canes', 'blue jackets', 'devils', 'islanders',
-        'rangers', 'flyers', 'penguins', 'pens', 'capitals', 'caps',
-        # Central Division
-        'blackhawks', 'hawks', 'avalanche', 'avs', 'stars', 'wild',
-        'predators', 'preds', 'blues', 'jets',
-        # Pacific Division
-        'ducks', 'flames', 'oilers', 'kings', 'sharks', 'kraken',
-        'canucks', 'golden knights', 'knights', 'coyotes', 'yotes'
-    ]
-
-    # Ice Hockey - international
-    ice_hockey_international = [
-        'jokerit', 'ska', 'cska', 'dynamo', 'spartak', 'lokomotiv',
-        'metallurg', 'avangard', 'frölunda', 'hv71', 'djurgarden',
-        'lulea', 'vaxjo', 'zurich', 'zsc', 'bern', 'davos'
-    ]
-
-    # Ice Hockey - indicators
-    ice_hockey_keywords = ['nhl', 'khl', 'shl', 'liiga', 'del', 'stanley cup']
-
-    # Baseball - MLB teams (all 30 teams)
-    baseball_mlb = [
-        # AL East
-        'red sox', 'yankees', 'yanks', 'blue jays', 'jays', 'orioles', 'rays',
-        # AL Central
-        'white sox', 'indians', 'guardians', 'tigers', 'royals', 'twins',
-        # AL West
-        'astros', 'angels', 'athletics', "a's", 'mariners', 'rangers',
-        # NL East
-        'braves', 'marlins', 'mets', 'phillies', 'nationals', 'nats',
-        # NL Central
-        'cubs', 'reds', 'brewers', 'pirates', 'cardinals', 'cards',
-        # NL West
-        'diamondbacks', 'd-backs', 'rockies', 'dodgers', 'padres', 'giants'
-    ]
-
-    # Baseball - indicators
-    baseball_keywords = ['mlb', 'world series', 'baseball']
-
-    # Football (Soccer) - Major European clubs
-    football_clubs = [
-        # England - Premier League
-        'arsenal', 'chelsea', 'liverpool', 'manchester united', 'man united', 'man utd',
-        'manchester city', 'man city', 'tottenham', 'spurs', 'everton', 'leicester',
-        'west ham', 'wolves', 'wolverhampton', 'newcastle', 'aston villa', 'brighton',
-        'crystal palace', 'southampton', 'leeds', 'norwich', 'watford', 'burnley',
-        'fulham', 'brentford', 'bournemouth', 'nottingham forest',
-        # Spain - La Liga
-        'real madrid', 'barcelona', 'atletico madrid', 'atletico', 'sevilla',
-        'valencia', 'villarreal', 'real sociedad', 'athletic bilbao', 'athletic club',
-        'real betis', 'betis', 'celta vigo', 'espanyol', 'getafe', 'osasuna',
-        # Germany - Bundesliga
-        'bayern munich', 'bayern', 'borussia dortmund', 'dortmund', 'bvb',
-        'rb leipzig', 'leipzig', 'bayer leverkusen', 'leverkusen', 'borussia monchengladbach',
-        'gladbach', 'wolfsburg', 'frankfurt', 'eintracht', 'union berlin', 'freiburg',
-        'hoffenheim', 'cologne', 'mainz', 'augsburg', 'hertha',
-        # Italy - Serie A
-        'juventus', 'juve', 'inter milan', 'inter', 'ac milan', 'milan', 'napoli',
-        'roma', 'lazio', 'atalanta', 'fiorentina', 'torino', 'sassuolo', 'hellas verona',
-        'sampdoria', 'genoa', 'bologna', 'udinese', 'cagliari', 'empoli',
-        # France - Ligue 1
-        'psg', 'paris saint-germain', 'marseille', 'lyon', 'monaco', 'lille',
-        'nice', 'rennes', 'montpellier', 'nantes', 'strasbourg', 'lens',
-        # Portugal
-        'benfica', 'porto', 'sporting', 'sporting cp', 'braga',
-        # Netherlands
-        'ajax', 'psv', 'psv eindhoven', 'feyenoord', 'az alkmaar',
-        # Other major clubs
-        'celtic', 'rangers', 'galatasaray', 'besiktas', 'anderlecht'
-    ]
-
-    # Football - common keywords (be careful not to conflict with American football)
-    football_keywords = [
-        'fc ', ' fc', 'united ', 'city ', 'champions league', 'ucl', 'europa league',
-        'premier league', 'la liga', 'bundesliga', 'serie a', 'ligue 1',
-        'championship', 'eredivisie', 'primeira liga', 'copa del rey', 'fa cup'
-    ]
-
-    # Tennis - Professional players (top players for recognition)
-    tennis_players = [
-        'djokovic', 'nadal', 'federer', 'alcaraz', 'medvedev', 'tsitsipas',
-        'zverev', 'rublev', 'sinner', 'ruud', 'auger-aliassime', 'fritz',
-        'swiatek', 'sabalenka', 'gauff', 'rybakina', 'jabeur', 'pegula',
-        'kvitova', 'osaka', 'halep', 'muguruza', 'raducanu', 'kerber'
-    ]
-
-    # Tennis - indicators and patterns
-    tennis_keywords = [
-        'atp', 'wta', 'grand slam', 'wimbledon', 'roland garros', 'french open',
-        'us open', 'australian open', 'davis cup', 'masters 1000', 'atp 500'
-    ]
-
-    # Esports - Teams
-    esports_teams = [
-        # CS:GO/CS2
-        'navi', "na'vi", 'natus vincere', 'faze clan', 'faze', 'g2 esports', 'g2',
-        'vitality', 'team vitality', 'astralis', 'heroic', 'cloud9', 'c9',
-        'team liquid', 'liquid', 'fnatic', 'mouz', 'mousesports', 'big clan',
-        # League of Legends
-        't1', 'skt', 'gen.g', 'geng', 'damwon', 'drx', 'jd gaming', 'jdg',
-        'edg', 'edward gaming', 'rng', 'royal never give up', 'tes', 'top esports',
-        'fpx', 'funplus phoenix', 'we', 'team we', 'ig', 'invictus gaming',
-        # Dota 2
-        'og esports', 'og', 'team secret', 'evil geniuses', 'eg', 'psg.lgd',
-        'team spirit', 'tundra esports', 'tundra',
-        # Valorant
-        'sentinels', 'optic gaming', 'loud', 'paper rex', 'prx', 'drx',
-        # Other
-        '100 thieves', '100t', 'tsm', 'team solomid', 'nrg', 'complexity'
-    ]
-
-    # Esports - games and tournaments
-    esports_keywords = [
-        'lol', 'league of legends', 'dota', 'dota 2', 'csgo', 'cs:go', 'cs2', 'cs:2',
-        'valorant', 'overwatch', 'ow', 'apex legends', 'call of duty', 'cod',
-        'rocket league', 'rl', 'fortnite', 'worlds', 'the international', 'ti',
-        'iem', 'esl', 'blast', 'pgl major', 'vct'
-    ]
-
-    # Handball - Major clubs
-    handball_teams = [
-        'kiel', 'thw kiel', 'barcelona', 'barca', 'fc barcelona', 'montpellier',
-        'veszprem', 'telekom veszprem', 'vardar', 'flensburg', 'sg flensburg',
-        'psg handball', 'paris', 'aalborg', 'aalborg handbold', 'kielce', 'vive kielce',
-        'meshkov brest', 'meshkov', 'celje', 'pick szeged', 'szeged', 'magdeburg',
-        'sc magdeburg', 'nantes', 'lemgo', 'gummersbach', 'porto'
-    ]
-
-    # Handball - indicators
-    handball_keywords = ['ehf', 'champions league handball',
-                         'handball bundesliga', 'handball']
-
-    # Volleyball - Major clubs
-    volleyball_teams = [
-        'perugia', 'sir perugia', 'trentino', 'itas trentino', 'modena', 'lube civitanova',
-        'lube', 'cucine lube', 'zenit kazan', 'zenit', 'zaksa', 'fenerbahce',
-        'halkbank', 'berlin recycling', 'berlin', 'monza', 'piacenza', 'milano'
-    ]
-
-    # Volleyball - indicators
-    volleyball_keywords = [
-        'volleyball', 'cev champions league', 'superliga', 'serie a1 volleyball']
-
-    # === Detection Logic (Order matters for accuracy) ===
-
-    # 1. Check league/tournament indicators first (most specific)
-    for keyword in basketball_keywords:
-        if keyword in game_lower:
-            return "Basketball"
-
-    for keyword in american_football_keywords:
-        if keyword in game_lower:
-            return "American Football"
-
-    for keyword in ice_hockey_keywords:
-        if keyword in game_lower:
-            return "Ice Hockey"
-
-    for keyword in baseball_keywords:
-        if keyword in game_lower:
-            return "Baseball"
-
-    for keyword in tennis_keywords:
-        if keyword in game_lower:
-            return "Tennis"
-
-    for keyword in esports_keywords:
-        if keyword in game_lower:
-            return "Esports"
-
-    for keyword in handball_keywords:
-        if keyword in game_lower:
-            return "Handball"
-
-    for keyword in volleyball_keywords:
-        if keyword in game_lower:
-            return "Volleyball"
-
-    # 2. Check team names (most reliable for team sports)
-
-    # Basketball teams
-    for team in basketball_nba + basketball_international:
-        if team in game_lower:
-            return "Basketball"
-
-    # American Football teams (check before regular football to avoid conflicts)
-    for team in american_football_nfl:
-        if team in game_lower:
-            return "American Football"
-
-    # Ice Hockey teams
-    for team in ice_hockey_nhl + ice_hockey_international:
-        if team in game_lower:
-            return "Ice Hockey"
-
-    # Baseball teams
-    for team in baseball_mlb:
-        if team in game_lower:
-            return "Baseball"
-
-    # Esports teams
-    for team in esports_teams:
-        if team in game_lower:
-            return "Esports"
-
-    # Handball teams
-    for team in handball_teams:
-        if team in game_lower:
-            return "Handball"
-
-    # Volleyball teams
-    for team in volleyball_teams:
-        if team in game_lower:
-            return "Volleyball"
-
-    # Tennis players
-    for player in tennis_players:
-        if player in game_lower:
-            return "Tennis"
-
-    # 3. Check Football/Soccer (after other sports to avoid false positives)
-    for club in football_clubs:
-        if club in game_lower:
-            return "Football"
-
-    for keyword in football_keywords:
-        if keyword in game_lower:
-            return "Football"
-
-    # 4. Tennis pattern detection (if no other sport matched)
-    # Tennis typically has " v ", " vs ", " - " between player names
-    # and usually consists of 2-6 words total (First Last v First Last)
-    if (' v ' in game_lower or ' vs ' in game_lower or ' - ' in game_lower):
-        words = game_lower.split()
-        # If it's a short format with separators, likely tennis
-        if len(words) >= 3 and len(words) <= 8:
-            # Not a team sport if it's this short and has vs/v
-            return "Tennis"
-
-    # 5. Default to Other if no match found
-    return "Other"
-
-# Models
-
-
-class User(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    user_id: str
-    email: str
-    name: str
-    picture: Optional[str] = None
-    currency: str = "NOK"
-    created_at: datetime
-
-
-class UserSession(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    user_id: str
-    session_token: str
-    expires_at: datetime
-    created_at: datetime
 
 
 class Bet(BaseModel):
@@ -1040,18 +691,7 @@ async def list_recent_bets(user_id: str, limit: int = 10, include_legs: bool = F
     ).sort([("date", -1), ("time", -1)]).limit(limit).to_list(limit)
 
 
-async def analytics_summary_for(user_id: str, days: Optional[str], filters: dict) -> dict:
-    option_filters = {
-        "date_from": filters.get("date_from"),
-        "date_to": filters.get("date_to"),
-    }
-    option_bets = await filtered_user_bets(user_id, **option_filters)
-    data_bets = filter_bets(
-        option_bets,
-        sport=filters.get("sport"),
-        bookie=filters.get("bookie"),
-        tipster=filters.get("tipster"),
-    )
+def _chart_range(days: Optional[str], filters: dict) -> dict:
     try:
         start_date, end_date = chart_date_bounds(
             days=days,
@@ -1060,14 +700,17 @@ async def analytics_summary_for(user_id: str, days: Optional[str], filters: dict
         )
     except (TypeError, ValueError):
         raise HTTPException(status_code=422, detail="Invalid days") from None
-    chart_bets = filter_bets(
-        option_bets,
-        date_from=start_date,
-        date_to=end_date,
-        sport=filters.get("sport"),
-        bookie=filters.get("bookie"),
-        tipster=filters.get("tipster"),
-    )
+    return {"date_from": start_date, "date_to": end_date}
+
+
+async def analytics_summary_for(user_id: str, days: Optional[str], filters: dict) -> dict:
+    # Options span the selected dates, even when the stats are narrowed by sport or source.
+    date_range = {key: filters.get(key) for key in ("date_from", "date_to")}
+    option_bets = await filtered_user_bets(user_id, **date_range)
+    selections = {key: value for key, value in filters.items() if key not in date_range and value}
+    data_bets = filter_bets(option_bets, **selections) if selections else option_bets
+    chart_range = _chart_range(days, filters)
+    chart_bets = data_bets if date_range == chart_range else filter_bets(data_bets, **chart_range)
     return build_analytics_summary(data_bets, option_bets, chart_bets)
 
 
@@ -1105,22 +748,24 @@ async def get_bets(
     )
 
 
+def _bet_result(status: str, stake: float, odds: float) -> float:
+    if status == "won":
+        return stake * (odds - 1)
+    if status == "lost":
+        return -stake
+    return 0
+
+
 @api_router.post("/bets", response_model=Bet)
 async def create_bet(request: Request, bet_input: BetCreate):
     user_id = await get_current_user(request)
 
     bet_id = f"bet_{uuid.uuid4().hex[:12]}"
 
-    result = 0
-    if bet_input.status == "won":
-        result = bet_input.stake * (bet_input.odds - 1)
-    elif bet_input.status == "lost":
-        result = -bet_input.stake
-
     bet_dict = bet_input.model_dump()
     bet_dict["bet_id"] = bet_id
     bet_dict["user_id"] = user_id
-    bet_dict["result"] = result
+    bet_dict["result"] = _bet_result(bet_input.status, bet_input.stake, bet_input.odds)
     bet_dict["created_at"] = datetime.now(timezone.utc)
 
     await db.bets.insert_one(bet_dict)
@@ -1144,13 +789,7 @@ async def update_bet(request: Request, bet_id: str, bet_update: BetUpdate):
         stake = update_data.get("stake", bet_doc["stake"])
         odds = update_data.get("odds", bet_doc["odds"])
 
-        result = 0
-        if status == "won":
-            result = stake * (odds - 1)
-        elif status == "lost":
-            result = -stake
-
-        update_data["result"] = result
+        update_data["result"] = _bet_result(status, stake, odds)
 
     await db.bets.update_one(
         {"bet_id": bet_id, "user_id": user_id},
@@ -1187,24 +826,8 @@ async def get_chart_data(
     filters: dict = Depends(analytics_filters),
 ):
     user_id = await get_current_user(request)
-    try:
-        start_date, end_date = chart_date_bounds(
-            days=days,
-            date_from=filters.get("date_from"),
-            date_to=filters.get("date_to"),
-        )
-    except (TypeError, ValueError):
-        raise HTTPException(status_code=422, detail="Invalid days") from None
-
-    bets = await filtered_user_bets(
-        user_id,
-        date_from=start_date,
-        date_to=end_date,
-        sport=filters.get("sport"),
-        bookie=filters.get("bookie"),
-        tipster=filters.get("tipster"),
-    )
-
+    chart_filters = filters | _chart_range(days, filters)
+    bets = await filtered_user_bets(user_id, **chart_filters)
     return build_chart_data(bets)
 
 

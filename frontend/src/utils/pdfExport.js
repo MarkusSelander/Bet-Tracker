@@ -366,7 +366,7 @@ export const exportDashboardToPDF = async (stats, chartData, recentBets, currenc
   const generatedAt = new Date().toLocaleString('nb-NO');
   const { pdf, y: startY } = startReport({
     title: 'Resultatrapport',
-    subtitle: extra.userName ? `${extra.userName}  ·  Siste 30 dager og åpne spill` : 'Siste 30 dager og åpne spill',
+    subtitle: [extra.userName, `Siste ${extra.period || '30'} dager og åpne spill`].filter(Boolean).join('  ·  '),
     meta: generatedAt,
     stats,
     currency,

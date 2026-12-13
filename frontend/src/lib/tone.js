@@ -4,10 +4,10 @@ export function toneOf(value) {
   return n > 0 ? 'pos' : 'neg';
 }
 
-export function toneTextClass(value) {
+export function toneTextClass(value, strong = false) {
   const tone = toneOf(value);
-  if (tone === 'pos') return 'text-primary';
-  if (tone === 'neg') return 'text-destructive';
+  if (tone === 'pos') return strong ? 'text-primary-strong' : 'text-primary';
+  if (tone === 'neg') return strong ? 'text-destructive-strong' : 'text-destructive';
   return 'text-text-secondary';
 }
 

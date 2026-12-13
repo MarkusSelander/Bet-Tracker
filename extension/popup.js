@@ -66,20 +66,8 @@ async function hydrateLastSync(state) {
       headers,
       credentials: "omit",
     });
-    if (meResponse.ok) {
-      const remoteTs = CoolbetHistory.resolveLastSyncAt(await meResponse.json());
-      if (remoteTs) {
-        await chrome.storage.local.set({ lastSyncAt: remoteTs });
-        return { ...state, lastSyncAt: remoteTs };
-      }
-    }
-
-    const betsResponse = await fetch(CoolbetHistory.betsUrl(state.apiUrl, "Coolbet"), {
-      headers,
-      credentials: "omit",
-    });
-    if (!betsResponse.ok) return state;
-    const remoteTs = CoolbetHistory.latestBetCreatedAt(await betsResponse.json());
+    if (!meResponse.ok) return state;
+    const remoteTs = CoolbetHistory.resolveLastSyncAt(await meResponse.json());
     if (!remoteTs) return state;
     await chrome.storage.local.set({ lastSyncAt: remoteTs });
     return { ...state, lastSyncAt: remoteTs };

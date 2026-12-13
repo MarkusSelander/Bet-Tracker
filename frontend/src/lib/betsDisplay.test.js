@@ -8,7 +8,6 @@ let getBetSports;
 let computeActiveKpis;
 let sortBets;
 let nextSortState;
-let formatStatusLine;
 let potentialProfit;
 
 before(async () => {
@@ -20,7 +19,6 @@ before(async () => {
     computeActiveKpis,
     sortBets,
     nextSortState,
-    formatStatusLine,
     potentialProfit,
   } = await import('./betsDisplay.js'));
 });
@@ -70,10 +68,7 @@ test('getSelectionSummary shows first outcome and remaining count', () => {
   const summary = getSelectionSummary({
     bet: 'Match Result · Santos',
     total_matches: 2,
-    legs: [
-      { outcome: 'Santos eller uavgjort' },
-      { outcome: 'Brann' },
-    ],
+    legs: [{ outcome: 'Santos eller uavgjort' }, { outcome: 'Brann' }],
   });
   assert.equal(summary.primary, 'Santos eller uavgjort');
   assert.equal(summary.extraCount, 1);
@@ -113,10 +108,4 @@ test('sortBets orders by date and toggles through nextSortState', () => {
   assert.deepEqual(nextSortState('match', 'asc', 'match'), { key: 'match', dir: 'desc' });
   assert.deepEqual(nextSortState('date', 'desc', 'date'), { key: 'date', dir: 'asc' });
   assert.deepEqual(nextSortState('match', 'desc', 'match'), { key: 'date', dir: 'desc' });
-});
-
-test('formatStatusLine includes result for settled bets', () => {
-  assert.equal(formatStatusLine({ status: 'won', result: 1.7 }, 'USD'), 'Vunnet $1.70');
-  assert.equal(formatStatusLine({ status: 'lost', result: -2, stake: 2 }, 'USD'), 'Tapt $2.00');
-  assert.equal(formatStatusLine({ status: 'pending' }, 'USD'), 'Åpen');
 });

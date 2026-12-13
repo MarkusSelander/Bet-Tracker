@@ -1,12 +1,21 @@
-import { Link } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
 
 const CONTACT_EMAIL = 'markus.alexander.selander@gmail.com';
 
 export default function PrivacyPage() {
+  const { state } = useLocation();
   return (
     <div className="min-h-screen bg-background text-text-primary">
       <main className="mx-auto max-w-2xl px-4 py-12">
-        <p className="text-sm text-text-secondary">Bet Tracker</p>
+        <Link
+          to="/login"
+          state={state}
+          className="mb-5 inline-flex items-center gap-2 text-sm text-primary hover:underline"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Til innlogging
+        </Link>
         <h1 className="mt-2 text-3xl font-bold" data-testid="privacy-title">
           Personvern
         </h1>
@@ -71,7 +80,7 @@ export default function PrivacyPage() {
         </div>
 
         <p className="mt-10">
-          <Link to="/login" className="text-sm text-primary underline">
+          <Link to="/login" state={state} className="text-sm text-primary underline">
             Til innlogging
           </Link>
         </p>

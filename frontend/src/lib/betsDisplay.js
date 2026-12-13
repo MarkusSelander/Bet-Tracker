@@ -1,4 +1,4 @@
-import { STATUS_LABELS, TICKET_TYPE_LABELS, formatCurrency } from './format.js';
+import { TICKET_TYPE_LABELS } from './format.js';
 
 const MONTHS_SHORT = ['jan', 'feb', 'mar', 'apr', 'mai', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'des'];
 
@@ -31,10 +31,9 @@ export function formatBetDate(date, time) {
   return clock ? `${day}. ${month} ${clock}` : `${day}. ${month}`;
 }
 
-export function isComboBet(bet) {
+function isComboBet(bet, extra) {
   const total = Number(bet?.total_matches) || 0;
   const legs = Array.isArray(bet?.legs) ? bet.legs.length : 0;
-  const { extra } = parseGameExtras(bet?.game);
   return total > 1 || legs > 1 || extra > 0 || ['combo', 'system', 'betbuilder'].includes(bet?.ticket_type);
 }
 
@@ -58,7 +57,7 @@ export function getMatchSummary(bet) {
   const parsed = parseGameExtras(bet?.game);
   const legs = Array.isArray(bet?.legs) ? bet.legs.filter((leg) => leg?.match) : [];
   const totalMatches = Math.max(Number(bet?.total_matches) || 0, legs.length, parsed.extra + (parsed.name ? 1 : 0));
-  const combo = isComboBet(bet);
+  const combo = isComboBet(bet, parsed.extra);
   const primary = (legs[0]?.match || parsed.name || bet?.game || '').trim();
   const extraCount = Math.max(0, totalMatches - 1, parsed.extra, Math.max(0, legs.length - 1));
   return {
@@ -127,20 +126,4 @@ export function statusDotClass(status) {
   if (status === 'cashed') return 'bg-warning';
   if (status === 'push') return 'bg-text-muted';
   return 'bg-accent';
-}
-
-export function statusTextClass(status) {
-  if (status === 'won') return 'text-primary';
-  if (status === 'lost') return 'text-destructive';
-  if (status === 'cashed') return 'text-warning';
-  if (status === 'push') return 'text-text-secondary';
-  return 'text-accent';
-}
-
-export function formatStatusLine(bet, currency = 'NOK') {
-  const label = STATUS_LABELS[bet?.status] || bet?.status || '';
-  if (!bet?.status || bet.status === 'pending' || bet.status === 'push') return label;
-  const raw = Number(bet.result);
-  const amount = bet.status === 'lost' ? Math.abs(Number.isFinite(raw) ? raw : Number(bet.stake) || 0) : raw || 0;
-  return `${label} ${formatCurrency(amount, currency)}`;
 }

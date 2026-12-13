@@ -321,6 +321,19 @@ def test_analytics_summary_reuses_existing_aggregates():
     assert summary["chart"] == build_chart_data(football)
 
 
+def test_summary_filter_options_cover_the_whole_period_with_breakdown_labels():
+    bets = [
+        _bet(sport="Tennis", bookie=None, tipster=""),
+        _bet(sport="", bookie="Alpha", tipster="Bo"),
+        _bet(sport="Tennis", bookie="Alpha", tipster="Bo"),
+        _bet(sport="Football", bookie="Beta", tipster="Ada"),
+    ]
+    summary = build_analytics_summary([], bets, [])
+    assert summary["sport_options"] == ["Football", "Tennis", "Unknown"]
+    assert summary["bookie_options"] == ["Alpha", "Beta", "Unknown"]
+    assert summary["tipster_options"] == ["Ada", "Bo"]
+
+
 def test_current_streak_uses_chronological_order_not_list_order():
     bets = [
         _bet(date="2026-03-04", time="10:00:00", status="won"),

@@ -1,176 +1,157 @@
-import { CalendarDays, ChartNoAxesColumn, LayoutDashboard, LogOut, Rows3, Settings, Star, X } from 'lucide-react';
-import { useEffect, useRef } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import * as Dialog from '@radix-ui/react-dialog';
+import {
+  CalendarDays,
+  ChartNoAxesColumn,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Settings,
+  Star,
+  Tickets,
+  X,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { cn } from '../lib/utils';
 import BrandMark from './BrandMark';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
 
-const NAV_GROUPS = [
-  {
-    label: 'Ytelse',
-    items: [
-      { to: '/dashboard', icon: LayoutDashboard, label: 'Oversikt', testId: 'nav-dashboard' },
-      { to: '/analytics', icon: ChartNoAxesColumn, label: 'Analyse', testId: 'nav-analytics' },
-      { to: '/calendar', icon: CalendarDays, label: 'Kalender', testId: 'nav-calendar' },
-    ],
-  },
-  {
-    label: 'Spill',
-    items: [
-      { to: '/bets', icon: Rows3, label: 'Spill', testId: 'nav-bets' },
-      { to: '/favorites', icon: Star, label: 'Favoritter', testId: 'nav-favorites' },
-    ],
-  },
+const PAGES = [
+  ['dashboard', LayoutDashboard, 'Oversikt'],
+  ['bets', Tickets, 'Spill'],
+  ['calendar', CalendarDays, 'Kalender'],
+  ['analytics', ChartNoAxesColumn, 'Analyse'],
+  ['favorites', Star, 'Favoritter'],
 ];
 
-const CURRENCY_LABELS = { NOK: 'NOK', USD: 'USD', UNITS: 'Units' };
-
-function navClassName({ isActive }) {
-  return cn(
-    'group relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors duration-150',
-    'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/70',
-    isActive ? 'bg-elevated text-text-primary' : 'text-text-secondary hover:bg-elevated/50 hover:text-text-primary'
+function Brand({ onClick }) {
+  return (
+    <Link
+      to="/dashboard"
+      onClick={onClick}
+      className="inline-flex items-center gap-2.5 rounded-md font-heading text-lg font-extrabold tracking-tight"
+    >
+      <BrandMark />
+      Bet-Tracker
+    </Link>
   );
 }
 
-function NavItem({ item, onNavigate }) {
-  const Icon = item.icon;
+function NavItem({ page, icon: Icon, label, onClick }) {
   return (
-    <NavLink to={item.to} data-testid={item.testId} onClick={onNavigate} className={navClassName}>
-      {({ isActive }) => (
-        <>
-          <span
-            className={cn(
-              'absolute -left-3 top-1/2 h-4 w-[2px] -translate-y-1/2 rounded-r-full bg-primary transition-opacity duration-200',
-              isActive ? 'opacity-100' : 'opacity-0'
-            )}
-            aria-hidden="true"
-          />
-          <Icon
-            className={cn(
-              'h-4 w-4 shrink-0 transition-colors',
-              isActive ? 'text-primary' : 'text-text-muted group-hover:text-text-secondary'
-            )}
-            strokeWidth={1.75}
-            aria-hidden="true"
-          />
-          <span>{item.label}</span>
-        </>
-      )}
+    <NavLink
+      to={`/${page}`}
+      data-testid={`nav-${page}`}
+      onClick={onClick}
+      className={({ isActive }) =>
+        cn(
+          'flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors',
+          isActive
+            ? 'bg-primary/10 text-primary-strong'
+            : 'text-text-secondary hover:bg-elevated/70 hover:text-text-primary'
+        )
+      }
+    >
+      <Icon className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
+      {label}
     </NavLink>
   );
 }
 
-export default function Sidebar({ user, mobileOpen, onClose }) {
-  const navigate = useNavigate();
+function MenuContent({ user, close }) {
   const { logout } = useAuth();
-  const panelRef = useRef(null);
-
-  useEffect(() => {
-    if (!mobileOpen) return undefined;
-    panelRef.current?.querySelector('a[href]')?.focus();
-    const onKey = (event) => {
-      if (event.key === 'Escape') onClose?.();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [mobileOpen, onClose]);
-
-  const handleLogout = async () => {
-    try {
-      await logout();
-      onClose?.();
-      navigate('/login');
-    } catch (error) {
-      console.error('Logout error:', error);
-    }
-  };
+  const navigate = useNavigate();
 
   return (
-    <aside
-      ref={panelRef}
-      aria-label="Hovedmeny"
-      className={cn(
-        'fixed left-0 top-0 z-50 flex h-[100dvh] w-[248px] flex-col border-r border-hairline bg-sunken',
-        'transition-transform duration-300 ease-out lg:w-[232px] lg:translate-x-0',
-        mobileOpen ? 'translate-x-0 shadow-popover' : '-translate-x-full'
-      )}
-    >
-      <div className="flex h-14 items-center justify-between gap-2 px-4">
-        <NavLink
-          to="/dashboard"
-          onClick={onClose}
-          className="flex min-w-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/70"
-        >
-          <BrandMark />
-          <span className="min-w-0">
-            <span className="block truncate font-heading text-[14.5px] font-semibold leading-tight tracking-tight">
-              Bet-Tracker
-            </span>
-            <span className="block font-mono text-[10px] uppercase tracking-[0.14em] text-text-muted">
-              {CURRENCY_LABELS[user?.currency] || 'NOK'} · ytelse
-            </span>
-          </span>
-        </NavLink>
-        <button
-          type="button"
-          className="flex h-8 w-8 items-center justify-center rounded-md text-text-secondary hover:bg-elevated hover:text-text-primary lg:hidden"
-          onClick={onClose}
-          aria-label="Lukk meny"
-        >
-          <X className="h-4 w-4" />
-        </button>
+    <>
+      <div className="flex items-center justify-between px-5 py-6">
+        <Brand onClick={close} />
+        {close && (
+          <Dialog.Close
+            className="grid h-10 w-10 place-items-center rounded-lg hover:bg-elevated"
+            aria-label="Lukk meny"
+          >
+            <X className="h-5 w-5" />
+          </Dialog.Close>
+        )}
       </div>
-
-      <nav className="flex-1 space-y-6 overflow-y-auto px-3 pb-4 pt-4" aria-label="Sider">
-        {NAV_GROUPS.map((group) => (
-          <div key={group.label}>
-            <p className="eyebrow mb-1.5 px-2.5">{group.label}</p>
-            <div className="space-y-0.5">
-              {group.items.map((item) => (
-                <NavItem key={item.to} item={item} onNavigate={onClose} />
-              ))}
-            </div>
-          </div>
+      <nav className="flex-1 space-y-1 px-3 pt-2" aria-label="Sider">
+        {PAGES.map(([page, icon, label]) => (
+          <NavItem key={page} page={page} icon={icon} label={label} onClick={close} />
         ))}
       </nav>
-
-      <div className="space-y-2 border-t border-hairline p-3">
-        <NavItem
-          item={{ to: '/settings', icon: Settings, label: 'Innstillinger', testId: 'nav-settings' }}
-          onNavigate={onClose}
-        />
-        <div className="flex items-center gap-2.5 rounded-lg px-2.5 py-2">
-          <Avatar className="h-7 w-7 border border-hairline">
+      <div className="space-y-3 px-3 pb-3 pt-8">
+        <NavItem page="settings" icon={Settings} label="Innstillinger" onClick={close} />
+        <div className="flex items-center gap-2.5 border-t border-hairline py-3 pl-2">
+          <Avatar className="h-8 w-8">
             <AvatarImage src={user?.picture} alt="" />
-            <AvatarFallback className="bg-elevated text-[11px] font-semibold text-text-secondary">
+            <AvatarFallback className="bg-elevated text-xs font-semibold text-text-primary">
               {user?.name?.charAt(0) || 'B'}
             </AvatarFallback>
           </Avatar>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[12.5px] font-medium leading-tight">{user?.name || 'Bruker'}</p>
-            <p className="truncate text-[11px] text-text-muted">{user?.email}</p>
+            <p className="truncate text-[13px] font-medium">{user?.name || 'Bruker'}</p>
+            <p className="truncate text-xs text-text-muted" title={user?.email}>
+              {user?.email}
+            </p>
           </div>
-          <TooltipProvider delayDuration={200}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  data-testid="logout-btn"
-                  type="button"
-                  onClick={handleLogout}
-                  aria-label="Logg ut"
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-elevated hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/70"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="top">Logg ut</TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          <button
+            data-testid="logout-btn"
+            type="button"
+            onClick={async () => {
+              await logout();
+              navigate('/login', { replace: true });
+            }}
+            aria-label="Logg ut"
+            title="Logg ut"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-text-secondary transition-colors hover:bg-elevated hover:text-text-primary"
+          >
+            <LogOut className="h-4 w-4" />
+          </button>
         </div>
       </div>
-    </aside>
+    </>
+  );
+}
+
+export default function Sidebar({ user }) {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const close = () => setOpen(false);
+    desktop.addEventListener('change', close);
+    return () => desktop.removeEventListener('change', close);
+  }, [open]);
+
+  return (
+    <>
+      <aside className="fixed inset-y-0 left-0 hidden w-56 flex-col overflow-y-auto border-r border-hairline bg-sunken lg:flex">
+        <MenuContent user={user} />
+      </aside>
+      <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-hairline bg-sunken px-4 sm:px-6 lg:hidden">
+        <Brand />
+        <Dialog.Root open={open} onOpenChange={setOpen}>
+          <Dialog.Trigger
+            className="-mr-2 grid h-11 w-11 place-items-center rounded-lg hover:bg-elevated"
+            aria-label="Åpne meny"
+          >
+            <Menu className="h-5 w-5" />
+          </Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 data-[state=open]:animate-in data-[state=open]:fade-in" />
+            <Dialog.Content
+              aria-describedby={undefined}
+              className="fixed inset-y-0 right-0 z-50 flex w-72 max-w-[90vw] flex-col overflow-y-auto border-l border-hairline bg-sunken shadow-popover duration-200 data-[state=open]:animate-in data-[state=open]:slide-in-from-right data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right"
+            >
+              <Dialog.Title className="sr-only">Hovedmeny</Dialog.Title>
+              <MenuContent user={user} close={() => setOpen(false)} />
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+      </header>
+    </>
   );
 }

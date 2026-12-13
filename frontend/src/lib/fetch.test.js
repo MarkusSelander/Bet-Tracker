@@ -13,7 +13,7 @@ function loadFetchModule() {
   m.paths = Module._nodeModulePaths(path.dirname(filename));
   const footer = [
     'module.exports = {',
-    '  AUTH_TIMEOUT_MS, AUTH_SUBMIT_TIMEOUT_MS, AUTH_ATTEMPTS, TIMEOUT_MESSAGE, SESSION_TOKEN_KEY,',
+    '  AUTH_TIMEOUT_MS, AUTH_SUBMIT_TIMEOUT_MS, TIMEOUT_MESSAGE, SESSION_TOKEN_KEY,',
     '  getSessionToken, setSessionToken, authHeaders,',
     '  fetchWithTimeout, fetchAuth, isAuthTimeoutError,',
     '};',
@@ -81,7 +81,6 @@ test('fetchAuth does not retry a timed-out auth call', async () => {
       (error) => error.message === 'Forespørselen tok for lang tid'
     );
     assert.equal(calls, 1);
-    assert.equal(fetchApi.AUTH_ATTEMPTS, 1);
     assert.equal(fetchApi.AUTH_SUBMIT_TIMEOUT_MS, 60000);
     assert.equal(fetchApi.AUTH_TIMEOUT_MS, 10000);
   } finally {

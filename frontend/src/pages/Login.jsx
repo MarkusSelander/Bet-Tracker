@@ -1,7 +1,7 @@
 import { GoogleAuthProvider, signInWithPopup, signInWithRedirect } from 'firebase/auth';
-import { AlertCircle, Loader2 } from 'lucide-react';
-import { useLayoutEffect, useRef, useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { AlertCircle, Loader2, ShieldCheck } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
 import BrandMark from '../components/BrandMark';
 import { Button } from '../components/ui/button';
@@ -48,8 +48,7 @@ function FormError({ message }) {
 }
 
 export default function Login() {
-  const navigate = useNavigate();
-  const location = useLocation();
+  const { state } = useLocation();
   const { user, loading, loginWithGoogle } = useAuth();
   const configured = isFirebaseReady();
   const [error, setError] = useState(configured ? '' : 'Firebase er ikke satt opp i dette bygget.');
@@ -57,13 +56,13 @@ export default function Login() {
   const submitRef = useRef(null);
   const submittingRef = useRef(false);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     preloadDashboard();
-    submitRef.current?.focus();
+    if (window.matchMedia('(pointer: fine)').matches) submitRef.current?.focus();
   }, []);
 
   if (user) {
-    return <Navigate to={location.state?.from?.pathname || '/dashboard'} replace />;
+    return <Navigate to={state?.from || '/dashboard'} replace />;
   }
 
   if (loading && getSessionToken()) {
@@ -93,7 +92,6 @@ export default function Login() {
       const result = await signInWithPopup(auth, provider);
       await loginWithGoogle(result.user, { force: true });
       toast.success('Innlogget');
-      navigate(location.state?.from?.pathname || '/dashboard', { replace: true });
     } catch (err) {
       if (err?.code === 'auth/popup-blocked') {
         try {
@@ -111,76 +109,71 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen relative overflow-hidden">
-      <div className="absolute inset-0 bg-background" aria-hidden="true">
-        <svg
-          className="absolute inset-x-0 bottom-0 h-[45%] w-full opacity-60"
-          viewBox="0 0 1200 400"
-          preserveAspectRatio="none"
-        >
-          <defs>
-            <linearGradient id="login-curve-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="rgb(var(--primary))" stopOpacity="0.12" />
-              <stop offset="100%" stopColor="rgb(var(--primary))" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          <path
-            d="M0 330 C 120 320, 180 280, 260 290 S 420 230, 500 250 S 640 170, 720 190 S 880 120, 960 140 S 1100 70, 1200 60 L1200 400 L0 400 Z"
-            fill="url(#login-curve-fill)"
-          />
-          <path
-            d="M0 330 C 120 320, 180 280, 260 290 S 420 230, 500 250 S 640 170, 720 190 S 880 120, 960 140 S 1100 70, 1200 60"
-            fill="none"
-            stroke="rgb(var(--primary))"
-            strokeOpacity="0.5"
-            strokeWidth="1.5"
-            vectorEffect="non-scaling-stroke"
-          />
-        </svg>
+    <main className="grid min-h-[100svh] grid-rows-[minmax(240px,43svh)_1fr] md:grid-cols-[53fr_47fr] md:grid-rows-1">
+      <div className="relative isolate flex flex-col justify-between overflow-hidden bg-sunken p-6 sm:p-10 lg:p-14 xl:p-16">
+        <img
+          src={`${process.env.PUBLIC_URL}/pitch.webp`}
+          fetchPriority="high"
+          className="absolute inset-0 -z-20 h-full w-full object-cover object-[50%_35%] hue-rotate-[28deg]"
+          alt=""
+        />
+        <div
+          className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(3,14,15,.55),transparent_35%,rgba(3,14,15,.06)_50%,rgba(3,14,15,.92))]"
+          aria-hidden="true"
+        />
+        <div className="flex items-center gap-3 font-heading text-xl font-extrabold tracking-tight lg:text-2xl">
+          <BrandMark className="lg:h-10 lg:w-10" />
+          Bet-Tracker
+        </div>
+        <p className="font-heading text-[clamp(1.875rem,8vw,3rem)] font-extrabold leading-[1.08] tracking-[-0.045em] text-white md:text-[clamp(2rem,4.3vw,5rem)]">
+          Alle spillene dine
+          <br />
+          <span className="text-primary-strong">på ett sted.</span>
+        </p>
       </div>
-
-      <main className="relative z-10 flex min-h-screen items-center justify-center p-4">
-        <div className="w-full max-w-sm">
-          <div className="panel p-8 shadow-popover">
-            <div className="mb-6 flex items-center gap-3">
-              <BrandMark className="h-9 w-9 rounded-xl" />
-              <div>
-                <h1 className="text-[22px] font-semibold leading-none tracking-tight">Bet-Tracker</h1>
-                <p className="eyebrow mt-1.5">Ytelse · spill · resultat</p>
-              </div>
-            </div>
-            <p className="mb-6 text-[13px] text-text-secondary">
-              Hold oversikt over spill og resultat, med kurver, kalender og analyse.
-            </p>
-
-            <form
-              className="space-y-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                signIn();
-              }}
+      <section className="flex items-center justify-center px-6 py-10 sm:px-12" aria-labelledby="login-title">
+        <div className="w-full max-w-[388px]">
+          <h1 id="login-title" className="text-3xl font-bold tracking-tight lg:text-[38px] lg:leading-tight">
+            Velkommen
+          </h1>
+          <p className="mt-3 text-[15px] leading-6 text-text-secondary lg:text-base">
+            Logg inn for å registrere spill, se resultatene dine og følge utviklingen over tid.
+          </p>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              signIn();
+            }}
+          >
+            <Button
+              ref={submitRef}
+              data-testid="google-login-btn"
+              type="submit"
+              disabled={submitting || !configured}
+              aria-busy={submitting}
+              className="mb-4 mt-8 h-12 w-full gap-3 bg-white text-[15px] font-semibold text-background shadow-none hover:bg-white/90 [&_svg]:size-[18px]"
             >
-              <Button
-                ref={submitRef}
-                data-testid="google-login-btn"
-                type="submit"
-                disabled={submitting || !configured}
-                aria-busy={submitting}
-                className="h-11 w-full bg-text-primary font-semibold text-background shadow-none hover:bg-text-primary/90"
-              >
-                {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <GoogleMark />}
-                {submitting ? 'Logger inn...' : 'Fortsett med Google'}
-              </Button>
-              <FormError message={error} />
-              <p className="text-center text-sm">
-                <Link to="/personvern" className="text-text-secondary underline" data-testid="privacy-link">
-                  Personvern
-                </Link>
-              </p>
-            </form>
+              {submitting ? <Loader2 className="animate-spin" /> : <GoogleMark />}
+              {submitting ? 'Logger inn...' : 'Fortsett med Google'}
+            </Button>
+            <FormError message={error} />
+          </form>
+          <p className="mt-1 text-center text-[13px] leading-5 text-text-secondary">
+            Første gang her? Vi oppretter en konto for deg.
+          </p>
+          <div className="mt-8 flex justify-center border-t border-border pt-5">
+            <Link
+              to="/personvern"
+              state={state}
+              className="inline-flex items-center gap-2 rounded-md py-1 text-[13px] text-text-secondary transition-colors hover:text-primary"
+              data-testid="privacy-link"
+            >
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              Personvern
+            </Link>
           </div>
         </div>
-      </main>
-    </div>
+      </section>
+    </main>
   );
 }

@@ -12,8 +12,6 @@ import {
 } from '../lib/fixtureBoard';
 import { Metric, MetricRail } from './ds/Metric';
 
-const cardClass = 'panel';
-
 function formatWhen(iso) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
@@ -78,6 +76,7 @@ export default function FixtureBoard() {
       <div className="flex flex-wrap gap-2" data-testid="fixture-filters">
         <button
           type="button"
+          aria-pressed={tournament === 'all'}
           onClick={() => setTournament('all')}
           className={`rounded-full border px-3 py-1 text-xs ${
             tournament === 'all'
@@ -91,6 +90,7 @@ export default function FixtureBoard() {
           <button
             key={name}
             type="button"
+            aria-pressed={tournament === name}
             onClick={() => setTournament(name)}
             className={`rounded-full border px-3 py-1 text-xs ${
               tournament === name
@@ -104,7 +104,7 @@ export default function FixtureBoard() {
       </div>
 
       {next ? (
-        <article className={`${cardClass} overflow-hidden`} data-testid="next-fixture">
+        <article className="panel overflow-hidden" data-testid="next-fixture">
           <div className="h-1" style={{ backgroundColor: next.tournamentColor || '#cc0000' }} />
           <div className="p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-muted">
@@ -147,7 +147,7 @@ export default function FixtureBoard() {
       ) : null}
 
       {groups.length > 0 ? (
-        <div className={`${cardClass} overflow-hidden`}>
+        <div className="panel overflow-hidden">
           {groups.map((group) => (
             <section key={group.key}>
               <h3 className="border-b border-hairline bg-sunken/60 px-4 py-2 text-[13px] font-medium capitalize">

@@ -14,20 +14,14 @@ import {
   YAxis,
 } from 'recharts';
 import { useReducedMotion } from '../hooks/use-reduced-motion';
-import { bandDomain, curveDomain, niceTicks } from '../lib/chartScale';
+import { curveDomain, niceTicks } from '../lib/chartScale';
 import { formatAxisAmount, formatCurrency, formatSignedCurrency } from '../lib/format';
 import { AXIS_TICK, CHART } from '../lib/theme';
-import { curveSummary, maxAbs, withDrawdown } from '../lib/tone';
+import { curveSummary, toneTextClass, withDrawdown } from '../lib/tone';
 import { cn } from '../lib/utils';
 import { ChartExtremeDot, latestExtremeDates } from './ChartExtremeDot';
 import { ChartTooltipFrame, formatLongDate, formatShortDate } from './ds/ChartTooltip';
 import { EmptyState } from './ds/Section';
-
-function toneClass(value) {
-  if (value > 0) return 'text-primary';
-  if (value < 0) return 'text-destructive';
-  return '';
-}
 
 function toneColor(value) {
   return value < 0 ? CHART.negative : CHART.positive;
@@ -53,12 +47,12 @@ function PerformanceTooltip({ active, payload, currency, clickable }) {
         {
           label: 'Akkumulert',
           value: formatSignedCurrency(row.cumulative_pl, currency),
-          className: cn('text-[13px] font-semibold', toneClass(row.cumulative_pl)),
+          className: cn('text-[13px] font-semibold', toneTextClass(row.cumulative_pl)),
         },
         {
           label: 'Dagens resultat',
           value: formatSignedCurrency(row.daily_pl, currency),
-          className: toneClass(row.daily_pl),
+          className: toneTextClass(row.daily_pl),
         },
         { label: 'Spill', value: row.bets ?? 0 },
         row.daily_stake ? { label: 'Oppgjort innsats', value: formatCurrency(row.daily_stake, currency) } : null,
@@ -107,22 +101,13 @@ function ActiveDot({ cx, cy, payload }) {
   );
 }
 
-export function PerformanceLegend({ showDaily = false, showDrawdown = true }) {
+export function PerformanceLegend({ showDrawdown = true }) {
   return (
     <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-text-muted" aria-label="Forklaring">
       <li className="flex items-center gap-1.5">
         <span className="h-[2px] w-3.5 rounded-full bg-gradient-to-r from-primary from-50% to-destructive to-50%" />
         Akkumulert
       </li>
-      {showDaily ? (
-        <li className="flex items-center gap-1.5">
-          <span className="flex h-2.5 items-end gap-[2px]">
-            <span className="h-2 w-[3px] rounded-[1px] bg-primary/60" />
-            <span className="h-1 w-[3px] rounded-[1px] bg-destructive/60" />
-          </span>
-          Daglig
-        </li>
-      ) : null}
       {showDrawdown ? (
         <li className="flex items-center gap-1.5">
           <span className="h-2.5 w-3.5 rounded-[2px] border border-dashed border-text-muted/70 bg-[repeating-linear-gradient(45deg,rgb(var(--destructive)/0.35)_0,rgb(var(--destructive)/0.35)_1px,transparent_1px,transparent_4px)]" />
@@ -135,7 +120,7 @@ export function PerformanceLegend({ showDaily = false, showDrawdown = true }) {
 
 /**
  * Signature equity curve: the line changes color where it crosses zero, the hatched band shows
- * how far it sits under its running peak, daily results sit as a quiet band underneath, and the
+ * how far it sits under its running peak, and the
  * latest value is tagged on the axis.
  */
 export default function PerformanceChart({
@@ -143,7 +128,6 @@ export default function PerformanceChart({
   currency = 'NOK',
   height = 300,
   mode = 'line',
-  showDaily = false,
   onDateSelect,
   testId,
   className,
@@ -174,11 +158,9 @@ export default function PerformanceChart({
   const lo = Math.min(0, dataMin);
   const split = hi <= 0 ? 0 : lo >= 0 ? 1 : hi / (hi - lo);
   const flatLine = dataMax === dataMin;
-  const bandOn = showDaily && mode === 'line';
   const drawdownOn = mode === 'line' && summary.maxDrawdown < 0;
-  const domain = curveDomain(dataMin, dataMax, { bottom: bandOn ? 0.42 : 0.08, top: 0.12 });
+  const domain = curveDomain(dataMin, dataMax, { bottom: 0.08, top: 0.12 });
   const ticks = niceTicks(lo, hi, 4);
-  const dailyDomain = bandDomain(maxAbs(rows.map((row) => row.daily_pl)), 0.2);
   const { last } = summary;
   const lastText = `${last > 0 ? '+' : ''}${formatAxisAmount(last, currency)}`;
   const animate = !reducedMotion;
@@ -240,7 +222,6 @@ export default function PerformanceChart({
             width={62}
             tick={AXIS_TICK}
           />
-          <YAxis yAxisId="daily" hide domain={dailyDomain} allowDataOverflow />
           <CartesianGrid vertical={false} stroke={CHART.grid} syncWithTicks />
           <XAxis
             dataKey="date"
@@ -258,21 +239,6 @@ export default function PerformanceChart({
             isAnimationActive={false}
           />
           <ReferenceLine yAxisId="main" y={0} stroke={CHART.zero} strokeWidth={1} />
-
-          {bandOn ? (
-            <Bar
-              yAxisId="daily"
-              dataKey="daily_pl"
-              maxBarSize={7}
-              isAnimationActive={animate}
-              animationDuration={500}
-              name="Daglig"
-            >
-              {rows.map((row) => (
-                <Cell key={row.date} fill={toneColor(row.daily_pl)} fillOpacity={0.5} />
-              ))}
-            </Bar>
-          ) : null}
 
           {mode === 'bar' ? (
             <Bar
@@ -324,7 +290,7 @@ export default function PerformanceChart({
               dataKey="cumulative_pl"
               baseValue={0}
               stroke={flatLine ? toneColor(dataMax) : `url(#${uid}-stroke)`}
-              strokeWidth={2}
+              strokeWidth={2.5}
               fill={`url(#${uid}-fill)`}
               name="Akkumulert"
               dot={({ key, ...props }) => (

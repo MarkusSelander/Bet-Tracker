@@ -1,14 +1,13 @@
 import { CalendarX2, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
-import { toast } from 'sonner';
 import BetSummary from '../components/BetSummary';
 import BetTicketDialog from '../components/BetTicketDialog';
 import CalendarYearView from '../components/CalendarYearView';
 import HeatLegend from '../components/ds/HeatLegend';
 import { Metric, MetricRail, SplitBar } from '../components/ds/Metric';
 import Money from '../components/ds/Money';
-import { EmptyState, Panel, TextLink } from '../components/ds/Section';
+import { EmptyState, LoadError, Panel, TextLink } from '../components/ds/Section';
 import Segmented from '../components/ds/Segmented';
 import StatusBadge from '../components/ds/StatusBadge';
 import PageHeader from '../components/PageHeader';
@@ -24,9 +23,9 @@ import {
   yearRange,
 } from '../lib/calendar';
 import { betsPath, parseFilters, toSearch } from '../lib/filters';
-import { formatPercent, formatSignedCurrency } from '../lib/format';
+import { formatAxisAmount, formatPercent, formatSignedCurrency } from '../lib/format';
 import { useBet, useCalendarBets } from '../lib/queries';
-import { heatLevel, heatStyle, isoWeek, maxAbs } from '../lib/tone';
+import { heatLevel, heatStyle, isoWeek, maxAbs, toneTextClass } from '../lib/tone';
 import { cn } from '../lib/utils';
 
 const EMPTY_BETS = [];
@@ -51,12 +50,6 @@ const VIEW_OPTIONS = [
   { value: 'day', label: 'Dag', testId: 'calendar-view-day' },
   { value: 'month', label: 'Måned', testId: 'calendar-view-month' },
 ];
-
-function signedClass(value, strong = false) {
-  if (value > 0) return strong ? 'text-primary-strong' : 'text-primary';
-  if (value < 0) return strong ? 'text-destructive-strong' : 'text-destructive';
-  return 'text-text-secondary';
-}
 
 function formatDayHeading(dateStr) {
   const parsed = new Date(`${dateStr}T12:00:00`);
@@ -123,7 +116,7 @@ function DayCell({ cell, max, isToday, isSelected, isFuture, currency, onSelect,
       onKeyDown={(event) => onKeyDown(event, cell.date)}
       style={style}
       className={cn(
-        'group relative flex h-[64px] shrink-0 flex-col justify-between overflow-hidden rounded-lg border p-1.5 text-left transition-[box-shadow,transform,background-color] duration-150 ease-out sm:h-[88px] sm:p-2',
+        'group relative flex h-[64px] shrink-0 flex-col justify-between overflow-hidden rounded-lg border p-0.5 text-left transition-[box-shadow,transform,background-color] duration-150 ease-out sm:h-[88px] sm:p-2',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70',
         !style && (pendingOnly ? 'border-accent/30 bg-accent/[0.06]' : 'border-hairline bg-sunken/50'),
         !hasData && isFuture && 'opacity-50',
@@ -131,7 +124,7 @@ function DayCell({ cell, max, isToday, isSelected, isFuture, currency, onSelect,
         isSelected && 'z-10 shadow-[0_0_0_1.5px_rgb(var(--text-primary)),0_8px_24px_-12px_rgb(0_0_0/0.9)]'
       )}
     >
-      <span className="flex items-start justify-between gap-1">
+      <span className="flex items-start justify-between gap-0.5">
         <span
           className={cn(
             'inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1 text-[11px] font-medium figure',
@@ -147,19 +140,30 @@ function DayCell({ cell, max, isToday, isSelected, isFuture, currency, onSelect,
       {hasData ? (
         <span className="block">
           {settled ? (
-            <Money
-              value={cell.profit}
-              currency={currency}
-              digits={0}
-              signed
-              tone={signedClass(cell.profit, level > 0.55)}
-              className="block text-[11.5px] font-semibold sm:text-[13px]"
-              unitClassName="hidden sm:inline text-[0.75em] text-current opacity-70"
-            />
+            <span
+              className={cn(
+                'block text-[clamp(9px,2.65vw,12px)] font-semibold figure sm:text-[13px]',
+                toneTextClass(cell.profit, level > 0.55)
+              )}
+            >
+              <span aria-hidden="true" className="sm:hidden">
+                {cell.profit > 0 ? '+' : ''}
+                {formatAxisAmount(cell.profit, currency).split(' ')[0]}
+              </span>
+              <Money
+                className="hidden sm:block"
+                value={cell.profit}
+                currency={currency}
+                digits={0}
+                signed
+                tone="none"
+                unitClassName="text-[0.75em] text-current opacity-70"
+              />
+            </span>
           ) : (
-            <span className="block text-[11.5px] font-medium text-accent sm:text-[13px]">Åpen</span>
+            <span className="block text-[10px] font-medium text-accent sm:text-[13px]">Åpen</span>
           )}
-          <span className="mt-1 flex items-center justify-between gap-1">
+          <span className="mt-1 flex flex-wrap items-center justify-between gap-1">
             <ActivityPips won={cell.won} lost={cell.lost} pending={cell.pending} />
             <span className="hidden text-[10px] text-text-muted figure md:inline">{cell.bets} spill</span>
           </span>
@@ -212,9 +216,10 @@ export default function CalendarPage() {
   const todayKey = localDateKey();
   const month = filters.month || (filters.date ? filters.date.slice(0, 7) : todayKey.slice(0, 7));
   const [year, monthPart] = month.split('-').map(Number);
-  const monthIndex = Number.isFinite(monthPart) ? monthPart - 1 : new Date().getMonth();
+  const monthIndex =
+    Number.isInteger(monthPart) && monthPart >= 1 && monthPart <= 12 ? monthPart - 1 : new Date().getMonth();
   const safeYear = Number.isFinite(year) ? year : new Date().getFullYear();
-  const [view, setView] = useState(readCalendarView);
+  const [view, setView] = useState(() => (filters.date ? 'day' : readCalendarView()));
   const isMonthView = view === 'month';
   const { dateFrom, dateTo } = monthRange(safeYear, monthIndex);
   const dayQuery = useCalendarBets(dateFrom, dateTo, { enabled: !isMonthView });
@@ -223,7 +228,7 @@ export default function CalendarPage() {
     includeLegs: false,
     enabled: isMonthView,
   });
-  const { data, isPending, isError } = isMonthView ? yearQuery : dayQuery;
+  const { data, isPending, isError, isPlaceholderData, refetch } = isMonthView ? yearQuery : dayQuery;
   const bets = data ?? EMPTY_BETS;
   const selectedDate =
     filters.date && filters.date >= dateFrom && filters.date <= dateTo
@@ -248,10 +253,6 @@ export default function CalendarPage() {
   const writeCalendar = (next) => {
     setSearchParams(toSearch({ date: next.date || '', month: next.month || '' }), { replace: true });
   };
-
-  useEffect(() => {
-    if (isError) toast.error('Kunne ikke laste kalenderen');
-  }, [isError]);
 
   const goToToday = () => {
     writeCalendar({ date: todayKey, month: todayKey.slice(0, 7) });
@@ -299,9 +300,7 @@ export default function CalendarPage() {
 
   const header = (
     <PageHeader
-      eyebrow={isMonthView ? `Kalender · ${safeYear}` : `Kalender · ${MONTHS[monthIndex]} ${safeYear}`}
       title="Kalender"
-      subtitle={isMonthView ? 'Resultat per måned' : 'Resultat per dag'}
       testId="calendar-title"
       action={
         <>
@@ -320,7 +319,16 @@ export default function CalendarPage() {
     />
   );
 
-  if (isPending && bets.length === 0) {
+  if (isError && !data) {
+    return (
+      <div className="space-y-6">
+        {header}
+        <LoadError title="Kunne ikke laste kalenderen" retry={refetch} />
+      </div>
+    );
+  }
+
+  if (isPending || isPlaceholderData) {
     return (
       <div className="space-y-6">
         {header}
@@ -371,7 +379,7 @@ export default function CalendarPage() {
         <Metric
           label="ROI"
           testId="calendar-roi-card"
-          value={<span className={signedClass(kpis.roi)}>{formatPercent(kpis.roi, 1, { signed: true })}</span>}
+          value={<span className={toneTextClass(kpis.roi)}>{formatPercent(kpis.roi, 1, { signed: true })}</span>}
         />
         <Metric
           label="Beste / verste dag"
@@ -399,8 +407,8 @@ export default function CalendarPage() {
         />
       </MetricRail>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        <Panel aria-labelledby="calendar-month-title" className="h-fit self-start p-3 sm:p-5 lg:col-span-8">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+        <Panel aria-labelledby="calendar-month-title" className="h-fit self-start p-3 sm:p-5 xl:col-span-8">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-1">
               <Button
@@ -477,10 +485,10 @@ export default function CalendarPage() {
           </p>
         </Panel>
 
-        <aside className="self-start lg:col-span-4" aria-labelledby="calendar-day-heading">
+        <aside className="self-start xl:col-span-4" aria-labelledby="calendar-day-heading">
           <Panel
             as="div"
-            className="flex max-h-[34rem] flex-col overflow-hidden lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)]"
+            className="flex max-h-[34rem] flex-col overflow-hidden xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)]"
             data-testid="calendar-day-panel"
           >
             <div className="shrink-0 border-b border-hairline p-5">

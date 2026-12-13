@@ -1,5 +1,5 @@
 import { Pencil, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   defaultCreateValues,
   dialogTitle,
@@ -8,10 +8,9 @@ import {
   missingComboLegs,
   potentialReturn,
   shouldShowDetailField,
-  shouldUseTicketLayout,
-  stakeAffix,
   submitLabel,
   ticketLegCount,
+  ticketLegKey,
   ticketViewLegs,
   valuesFromBet,
   visibleFooterActions,
@@ -27,11 +26,9 @@ import { Label } from './ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Textarea } from './ui/textarea';
 
-const FIELD = '';
-
 const STATUS_ORDER = ['pending', 'won', 'lost', 'push', 'cashed'];
 
-const TICKET_CHROME_KEYS = new Set(['ticket_type', 'total_matches', 'cashout_amount', 'display_id']);
+const TICKET_CHROME_KEYS = new Set(['ticket_type', 'total_matches', 'cashout_amount', 'display_id', 'result']);
 
 function Field({ id, label, children }) {
   return (
@@ -100,7 +97,7 @@ function TicketView({ bet, currency }) {
   const type = bet.ticket_type;
   const count = ticketLegCount(bet);
   const odds = formatOdds(bet.odds);
-  const payout = potentialReturn(bet);
+  const pending = bet.status === 'pending';
   const legs = ticketViewLegs(bet);
 
   return (
@@ -115,7 +112,7 @@ function TicketView({ bet, currency }) {
               {count} bein
             </span>
           ) : null}
-          <BookmakerLogo name={bet.bookie} />
+          {bet.bookie && <BookmakerLogo name={bet.bookie} />}
           {bet.display_id != null && bet.display_id !== '' ? (
             <span className="text-[11px] text-text-muted figure">#{bet.display_id}</span>
           ) : null}
@@ -123,33 +120,39 @@ function TicketView({ bet, currency }) {
         <StatusBadge status={bet.status} />
       </div>
 
-      <div className="grid grid-cols-3 divide-x divide-hairline rounded-lg border border-hairline bg-sunken/50">
-        <div className="px-3 py-3 sm:px-4">
-          <p className="eyebrow mb-1.5">Totalodds</p>
-          <p className="font-heading text-xl font-semibold leading-tight figure sm:text-[28px]">{odds || '—'}</p>
-        </div>
-        <div className="px-3 py-3 sm:px-4">
-          <p className="eyebrow mb-1.5">Innsats</p>
-          <Money
-            value={bet.stake}
-            currency={currency}
-            className="block font-heading text-xl font-semibold leading-tight sm:text-[28px]"
-            unitClassName="text-[0.5em]"
-            fractionClassName="text-[0.6em]"
-          />
-        </div>
-        <div className="px-3 py-3 text-right sm:px-4">
-          <p className="eyebrow mb-1.5">Mulig gevinst</p>
-          <Money
-            value={payout}
-            currency={currency}
-            tone="text-primary"
-            className="block font-heading text-xl font-semibold leading-tight sm:text-[28px]"
-            unitClassName="text-[0.5em]"
-            fractionClassName="text-[0.6em]"
-          />
-        </div>
+      <div className="break-words">
+        <h2 className="text-lg font-bold">{bet.game}</h2>
+        {bet.bet && <p className="mt-1 text-sm text-text-secondary">{bet.bet}</p>}
       </div>
+      <dl className="grid gap-3 rounded-lg border border-hairline bg-sunken/50 p-4 sm:grid-cols-[1fr_1.3fr_1.4fr]">
+        <div className="flex items-center justify-between sm:block">
+          <dt className="text-[13px] text-text-secondary">Totalodds</dt>
+          <dd className="font-heading text-lg font-bold figure sm:text-2xl">{odds || '—'}</dd>
+        </div>
+        <div className="flex items-center justify-between sm:block">
+          <dt className="text-[13px] text-text-secondary">Innsats</dt>
+          <dd>
+            <Money
+              value={bet.stake}
+              currency={currency}
+              className="font-heading text-lg font-bold sm:text-2xl"
+              fractionClassName="text-[0.75em]"
+            />
+          </dd>
+        </div>
+        <div className="flex flex-wrap items-center justify-between sm:block sm:text-right">
+          <dt className="text-[13px] text-text-secondary">{pending ? 'Mulig utbetaling' : 'Resultat'}</dt>
+          <dd>
+            <Money
+              value={pending ? potentialReturn(bet) : bet.result}
+              currency={currency}
+              signed={!pending}
+              className="font-heading text-lg font-bold sm:text-2xl"
+              fractionClassName="text-[0.75em]"
+            />
+          </dd>
+        </div>
+      </dl>
 
       {bet.cashout_amount ? (
         <div className="flex items-center justify-between rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm font-semibold text-warning">
@@ -167,7 +170,7 @@ function TicketView({ bet, currency }) {
       {legs.length > 0 ? (
         <div className="space-y-2" data-testid="bet-details-legs">
           {legs.map((leg, index) => (
-            <TicketLegRow key={`${leg.match || 'leg'}-${index}`} leg={leg} index={index} />
+            <TicketLegRow key={ticketLegKey(leg, index)} leg={leg} index={index} />
           ))}
         </div>
       ) : null}
@@ -175,40 +178,18 @@ function TicketView({ bet, currency }) {
   );
 }
 
-export default function BetTicketDialog({
-  open,
-  mode = 'view',
-  bet,
-  currency = 'NOK',
-  onOpenChange,
-  onRequestEdit,
-  onDelete,
-  onSubmit,
-}) {
+export default function BetTicketDialog({ open, ...props }) {
+  if (!open || (props.mode !== 'create' && !props.bet)) return null;
+  return <TicketContent key={`${props.mode}-${props.bet?.bet_id}`} {...props} />;
+}
+
+function TicketContent({ mode = 'view', bet, currency = 'NOK', onOpenChange, onRequestEdit, onDelete, onSubmit }) {
   const readOnly = mode === 'view';
-  const ticketLayout = shouldUseTicketLayout(mode, bet);
   const title = dialogTitle(mode);
   const actions = visibleFooterActions({ mode, onEdit: onRequestEdit, onDelete });
-  const [values, setValues] = useState(() => (open && mode !== 'create' ? valuesFromBet(bet) : defaultCreateValues()));
+  const [values, setValues] = useState(() => (mode === 'create' ? defaultCreateValues() : valuesFromBet(bet)));
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [resetKey, setResetKey] = useState({ open, mode, bet });
-
-  if (open !== resetKey.open || mode !== resetKey.mode || bet !== resetKey.bet) {
-    setResetKey({ open, mode, bet });
-    if (!open) {
-      setDetailsOpen(false);
-    } else if (mode === 'create') {
-      setValues(defaultCreateValues());
-    } else {
-      setValues(valuesFromBet(bet));
-    }
-  }
-
-  const detailValues = useMemo(() => ({ ...bet, ...values }), [bet, values]);
-
-  const handleOpenChange = (nextOpen) => {
-    onOpenChange?.(nextOpen);
-  };
+  const detailValues = readOnly ? bet : values;
 
   const patch = (key, value) => setValues((prev) => ({ ...prev, [key]: value }));
 
@@ -218,9 +199,9 @@ export default function BetTicketDialog({
     onSubmit?.(values);
   };
 
-  const show = Boolean(open && (mode === 'create' || bet));
-  const affix = stakeAffix(currency);
   const extraDetailKeys = [
+    ['sport', 'Sport'],
+    ['tipster', 'Tipster'],
     ['league', 'Liga'],
     ['ticket_type', 'Type'],
     ['product', 'Produkt'],
@@ -230,10 +211,10 @@ export default function BetTicketDialog({
     ['cashout_amount', 'Cashout'],
     ['display_id', 'Kupong-ID'],
     ['source_id', 'Kilde-ID'],
-  ].filter(([key]) => !(ticketLayout && TICKET_CHROME_KEYS.has(key)));
+  ].filter(([key]) => (readOnly ? !TICKET_CHROME_KEYS.has(key) : key !== 'sport' && key !== 'tipster'));
 
   const footer = (
-    <div className="flex flex-wrap justify-end gap-2 pt-2">
+    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-hairline pt-4">
       {actions.includes('edit') ? (
         <Button type="button" variant="secondary" data-testid="bet-details-edit" onClick={() => onRequestEdit?.(bet)}>
           <Pencil className="w-4 h-4" />
@@ -257,11 +238,12 @@ export default function BetTicketDialog({
         <Button
           type="button"
           variant="secondary"
+          className="order-first mr-auto max-sm:px-2"
           data-testid="bet-ticket-details-toggle"
           onClick={() => setDetailsOpen((openDetails) => !openDetails)}
           aria-expanded={detailsOpen}
         >
-          Detaljer
+          {detailsOpen ? 'Skjul detaljer' : 'Detaljer'}
         </Button>
       ) : null}
     </div>
@@ -275,11 +257,10 @@ export default function BetTicketDialog({
             <Input
               id="ticket-date"
               type="date"
-              value={values.date}
+              value={detailValues.date || ''}
               onChange={(e) => patch('date', e.target.value)}
               readOnly={readOnly}
               required={!readOnly}
-              className={FIELD}
             />
           </Field>
           {shouldShowDetailField('time', { mode, values: detailValues }) ? (
@@ -288,10 +269,9 @@ export default function BetTicketDialog({
                 id="ticket-time"
                 type="time"
                 step="1"
-                value={values.time}
+                value={detailValues.time || ''}
                 onChange={(e) => patch('time', e.target.value)}
                 readOnly={readOnly}
-                className={FIELD}
               />
             </Field>
           ) : null}
@@ -302,45 +282,47 @@ export default function BetTicketDialog({
         <Field id="ticket-notes" label="Notater">
           <Textarea
             id="ticket-notes"
-            value={values.notes}
+            value={detailValues.notes || ''}
             onChange={(e) => patch('notes', e.target.value)}
             readOnly={readOnly}
             placeholder="Notater om spillet..."
-            className={`${FIELD} min-h-[80px]`}
+            className="min-h-[80px]"
           />
         </Field>
       ) : null}
 
-      {extraDetailKeys.map(([key, label]) =>
-        shouldShowDetailField(key, { mode, values: detailValues }) ? (
-          <div key={key} className="flex items-start justify-between gap-4 border-b border-hairline py-2">
-            <dt className="text-xs text-text-secondary shrink-0 pt-0.5">{label}</dt>
-            <dd
-              className={`text-sm text-right break-words min-w-0 ${
-                key === 'result'
-                  ? detailValues.result >= 0
-                    ? 'text-primary font-medium'
-                    : 'text-destructive font-medium'
-                  : ''
-              }`}
-            >
-              {displayValue(key, detailValues, currency)}
-            </dd>
-          </div>
-        ) : null
-      )}
+      <dl>
+        {extraDetailKeys.map(([key, label]) =>
+          shouldShowDetailField(key, { mode, values: detailValues }) ? (
+            <div key={key} className="flex items-start justify-between gap-4 border-b border-hairline py-2">
+              <dt className="text-xs text-text-secondary shrink-0 pt-0.5">{label}</dt>
+              <dd
+                className={`text-sm text-right break-words min-w-0 ${
+                  key === 'result'
+                    ? detailValues.result >= 0
+                      ? 'text-primary font-medium'
+                      : 'text-destructive font-medium'
+                    : ''
+                }`}
+              >
+                {displayValue(key, detailValues, currency)}
+              </dd>
+            </div>
+          ) : null
+        )}
+      </dl>
 
-      {!ticketLayout && missingComboLegs(bet) ? (
+      {!readOnly && missingComboLegs(bet) ? (
         <p className="rounded-md border border-hairline bg-sunken px-3 py-2 text-xs text-text-muted">
           Kun første utvalg er lagret. Synk på nytt fra Coolbet for å hente øvrige bein.
         </p>
       ) : null}
 
-      {!ticketLayout && shouldShowDetailField('legs', { mode, values: detailValues }) ? (
+      {!readOnly && shouldShowDetailField('legs', { mode, values: detailValues }) ? (
         <div className="space-y-2" data-testid="bet-details-legs">
           <p className="text-xs text-text-secondary">Utvalg</p>
           {detailValues.legs.map((leg, index) => (
-            <TicketLegRow key={`${leg.match || 'leg'}-${index}`} leg={leg} index={index} />
+            <TicketLegRow key={ticketLegKey(leg, index)} leg={leg} index={index} />
           ))}
         </div>
       ) : null}
@@ -348,152 +330,139 @@ export default function BetTicketDialog({
   ) : null;
 
   return (
-    <Dialog open={show} onOpenChange={handleOpenChange}>
-      {show ? (
-        <DialogContent
-          data-testid="bet-details-dialog"
-          className="w-[calc(100%-2rem)] max-w-2xl max-h-[90vh] overflow-y-auto sm:w-full"
-        >
-          <DialogHeader>
-            <DialogTitle className="sr-only">{title}</DialogTitle>
-            <DialogDescription className="sr-only">{title}</DialogDescription>
-          </DialogHeader>
+    <Dialog open onOpenChange={onOpenChange}>
+      <DialogContent
+        data-testid="bet-details-dialog"
+        className="max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-2xl grid-cols-[minmax(0,1fr)] overflow-y-auto p-4 sm:p-6"
+      >
+        <DialogHeader className={readOnly ? 'sr-only' : 'pr-8 text-left'}>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription className="sr-only">
+            {readOnly ? bet?.game : 'Fyll inn kamp, utvalg, innsats og odds.'}
+          </DialogDescription>
+        </DialogHeader>
 
-          {ticketLayout ? (
-            <div className="space-y-3">
-              <TicketView bet={detailValues} currency={currency} />
-              {detailsPanel}
-              {footer}
+        {readOnly ? (
+          <div className="space-y-3">
+            <TicketView bet={detailValues} currency={currency} />
+            {detailsPanel}
+            {footer}
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_180px] gap-3">
+              <Field id="ticket-game" label="Kamp">
+                <Input
+                  id="ticket-game"
+                  data-testid="ticket-game"
+                  value={values.game}
+                  onChange={(e) => patch('game', e.target.value)}
+                  required
+                  placeholder="f.eks. Manchester United vs Liverpool"
+                />
+              </Field>
+              <Field id="ticket-status" label="Status">
+                <Select value={values.status} onValueChange={(value) => patch('status', value)}>
+                  <SelectTrigger id="ticket-status" data-testid="ticket-status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {STATUS_ORDER.map((status) => (
+                      <SelectItem key={status} value={status}>
+                        {STATUS_LABELS[status]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
             </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_180px] gap-3">
-                <Field id="ticket-game" label="Kamp">
-                  <Input
-                    id="ticket-game"
-                    data-testid="ticket-game"
-                    value={values.game}
-                    onChange={(e) => patch('game', e.target.value)}
-                    readOnly={readOnly}
-                    required={!readOnly}
-                    placeholder="f.eks. Manchester United vs Liverpool"
-                    className={FIELD}
-                  />
-                </Field>
-                <Field id="ticket-status" label="Status">
-                  <Select value={values.status} onValueChange={(value) => patch('status', value)} disabled={readOnly}>
-                    <SelectTrigger id="ticket-status" data-testid="ticket-status" className={FIELD}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {STATUS_ORDER.map((status) => (
-                        <SelectItem key={status} value={status}>
-                          {STATUS_LABELS[status]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_140px_120px] gap-3">
-                <Field id="ticket-bet" label="Utvalg">
+            <div className="grid grid-cols-2 gap-3 max-sm:[&>div:first-child]:col-span-2 sm:grid-cols-[minmax(0,1fr)_140px_120px]">
+              <Field id="ticket-bet" label="Utvalg">
+                <Input
+                  id="ticket-bet"
+                  data-testid="ticket-bet"
+                  value={values.bet}
+                  onChange={(e) => patch('bet', e.target.value)}
+                  required
+                  placeholder="f.eks. Manchester United vinner"
+                />
+              </Field>
+              <Field id="ticket-stake" label="Innsats">
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-text-muted">
+                    kr
+                  </span>
                   <Input
-                    id="ticket-bet"
-                    data-testid="ticket-bet"
-                    value={values.bet}
-                    onChange={(e) => patch('bet', e.target.value)}
-                    readOnly={readOnly}
-                    required={!readOnly}
-                    placeholder="f.eks. Manchester United vinner"
-                    className={FIELD}
-                  />
-                </Field>
-                <Field id="ticket-stake" label="Innsats">
-                  <div className="relative">
-                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-text-muted">
-                      {affix}
-                    </span>
-                    <Input
-                      id="ticket-stake"
-                      data-testid="ticket-stake"
-                      type={readOnly ? 'text' : 'number'}
-                      step="0.01"
-                      value={values.stake}
-                      onChange={(e) => patch('stake', e.target.value)}
-                      readOnly={readOnly}
-                      required={!readOnly}
-                      placeholder="100"
-                      className={`${FIELD} pl-8`}
-                    />
-                  </div>
-                </Field>
-                <Field id="ticket-odds" label="Odds">
-                  <Input
-                    id="ticket-odds"
-                    data-testid="ticket-odds"
-                    type={readOnly ? 'text' : 'number'}
+                    id="ticket-stake"
+                    data-testid="ticket-stake"
+                    type="number"
+                    inputMode="decimal"
                     step="0.01"
-                    value={readOnly && values.odds !== '' ? Number(values.odds).toFixed(2) : values.odds}
-                    onChange={(e) => patch('odds', e.target.value)}
-                    readOnly={readOnly}
-                    required={!readOnly}
-                    placeholder="2.50"
-                    className={FIELD}
+                    value={values.stake}
+                    onChange={(e) => patch('stake', e.target.value)}
+                    required
+                    placeholder="100"
+                    className="pl-8"
                   />
-                </Field>
-              </div>
+                </div>
+                {currency !== 'NOK' && values.stake && (
+                  <p className="mt-1 text-xs text-text-secondary">{formatCurrency(values.stake, currency)}</p>
+                )}
+              </Field>
+              <Field id="ticket-odds" label="Odds">
+                <Input
+                  id="ticket-odds"
+                  data-testid="ticket-odds"
+                  type="number"
+                  inputMode="decimal"
+                  step="0.01"
+                  value={values.odds}
+                  onChange={(e) => patch('odds', e.target.value)}
+                  required
+                  placeholder="2.50"
+                />
+              </Field>
+            </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <Field id="ticket-sport" label="Sport">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Field id="ticket-sport" label="Sport">
+                <Input
+                  id="ticket-sport"
+                  data-testid="ticket-sport"
+                  value={values.sport}
+                  onChange={(e) => patch('sport', e.target.value)}
+                  placeholder="Fotball"
+                />
+              </Field>
+              <Field id="ticket-tipster" label="Tipster">
+                <Input
+                  id="ticket-tipster"
+                  data-testid="ticket-tipster"
+                  value={values.tipster}
+                  onChange={(e) => patch('tipster', e.target.value)}
+                  placeholder="Valgfritt"
+                />
+              </Field>
+              <Field id="ticket-bookie" label="Bookmaker">
+                <div className="flex items-center gap-2">
                   <Input
-                    id="ticket-sport"
-                    data-testid="ticket-sport"
-                    value={values.sport}
-                    onChange={(e) => patch('sport', e.target.value)}
-                    readOnly={readOnly}
-                    placeholder="Fotball"
-                    className={FIELD}
+                    id="ticket-bookie"
+                    data-testid="ticket-bookie"
+                    value={values.bookie}
+                    onChange={(e) => patch('bookie', e.target.value)}
+                    placeholder="Bet365"
                   />
-                </Field>
-                <Field id="ticket-tipster" label="Tipster">
-                  <Input
-                    id="ticket-tipster"
-                    data-testid="ticket-tipster"
-                    value={values.tipster}
-                    onChange={(e) => patch('tipster', e.target.value)}
-                    readOnly={readOnly}
-                    placeholder="Valgfritt"
-                    className={FIELD}
-                  />
-                </Field>
-                <Field id="ticket-bookie" label="Bookmaker">
-                  {readOnly ? (
-                    <div className="h-9 flex items-center">
-                      <BookmakerLogo name={values.bookie} />
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-2">
-                      <Input
-                        id="ticket-bookie"
-                        data-testid="ticket-bookie"
-                        value={values.bookie}
-                        onChange={(e) => patch('bookie', e.target.value)}
-                        placeholder="Bet365"
-                        className={FIELD}
-                      />
-                      <BookmakerLogo name={values.bookie} />
-                    </div>
-                  )}
-                </Field>
-              </div>
+                  {values.bookie && <BookmakerLogo name={values.bookie} />}
+                </div>
+              </Field>
+            </div>
 
-              {detailsPanel}
-              {footer}
-            </form>
-          )}
-        </DialogContent>
-      ) : null}
+            {detailsPanel}
+            {footer}
+          </form>
+        )}
+      </DialogContent>
     </Dialog>
   );
 }

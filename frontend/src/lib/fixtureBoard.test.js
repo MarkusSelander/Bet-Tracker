@@ -58,6 +58,7 @@ test('withFocus marks home and away from the focus team', () => {
 test('next fixture skips matches that already started', () => {
   const next = nextFixture(matches, new Date('2026-10-14T00:00:00Z'));
   assert.equal(next.id, 2);
+  assert.equal(nextFixture(matches, new Date('2027-01-01')), null);
 });
 
 test('tournaments are ordered by how many matches they have', () => {

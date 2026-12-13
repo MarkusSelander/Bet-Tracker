@@ -1,4 +1,5 @@
 import { parseGameExtras } from './betsDisplay.js';
+import { localDateKey } from './calendar.js';
 
 export const CORE_FIELDS = ['game', 'status', 'bet', 'stake', 'odds', 'sport', 'tipster', 'bookie'];
 
@@ -36,13 +37,8 @@ export function shouldShowDetailField(key, { mode, values } = {}) {
 }
 
 export function defaultCreateValues(now = new Date()) {
-  const date = [
-    now.getFullYear(),
-    String(now.getMonth() + 1).padStart(2, '0'),
-    String(now.getDate()).padStart(2, '0'),
-  ].join('-');
   return {
-    date,
+    date: localDateKey(now),
     time: now.toTimeString().slice(0, 8),
     game: '',
     bet: '',
@@ -117,12 +113,6 @@ export function toUpdatePayload(values) {
   };
 }
 
-export function stakeAffix(currency = 'NOK') {
-  if (currency === 'UNITS') return 'U';
-  if (currency === 'USD') return '$';
-  return 'kr';
-}
-
 export function visibleFooterActions({ mode, onEdit, onDelete } = {}) {
   if (mode === 'create' || mode === 'edit') return ['submit', 'details'];
   const actions = [];
@@ -157,10 +147,6 @@ export function needsFullTicketBet(bet) {
   return missingComboLegs(bet);
 }
 
-export function shouldUseTicketLayout(mode, bet) {
-  return mode === 'view' && Boolean(bet);
-}
-
 export function potentialReturn(bet) {
   const stake = Number(bet?.stake) || 0;
   const odds = Number(bet?.odds) || 0;
@@ -169,6 +155,11 @@ export function potentialReturn(bet) {
 
 export function ticketViewLegs(bet) {
   return Array.isArray(bet?.legs) ? bet.legs : [];
+}
+
+// Imported selections may share a match and have no ID. Their position within a ticket is fixed.
+export function ticketLegKey(leg, index) {
+  return leg.id ?? `${leg.match || 'leg'}-${index}`;
 }
 
 export function ticketLegCount(bet) {

@@ -9,14 +9,12 @@ let valuesFromBet;
 let shouldShowDetailField;
 let toCreatePayload;
 let toUpdatePayload;
-let stakeAffix;
 let visibleFooterActions;
 let dialogTitle;
 let submitLabel;
 let missingComboLegs;
 let needsFullTicketBet;
 let potentialReturn;
-let shouldUseTicketLayout;
 let formatLegKickoff;
 let ticketViewLegs;
 let ticketLegCount;
@@ -31,14 +29,12 @@ before(async () => {
     shouldShowDetailField,
     toCreatePayload,
     toUpdatePayload,
-    stakeAffix,
     visibleFooterActions,
     dialogTitle,
     submitLabel,
     missingComboLegs,
     needsFullTicketBet,
     potentialReturn,
-    shouldUseTicketLayout,
     formatLegKickoff,
     ticketViewLegs,
     ticketLegCount,
@@ -162,12 +158,6 @@ test('toUpdatePayload keeps stake and odds as entered strings', () => {
   assert.equal(payload.notes, 'ok');
 });
 
-test('stakeAffix uses kr for NOK', () => {
-  assert.equal(stakeAffix('NOK'), 'kr');
-  assert.equal(stakeAffix('USD'), '$');
-  assert.equal(stakeAffix('UNITS'), 'U');
-});
-
 test('visibleFooterActions hides edit and delete without callbacks', () => {
   assert.deepEqual(visibleFooterActions({ mode: 'view' }), ['details']);
 });
@@ -230,14 +220,6 @@ test('needsFullTicketBet when list payload omitted legs or combo is incomplete',
     false
   );
   assert.equal(needsFullTicketBet({ ticket_type: 'single', total_matches: 1, legs: [{ match: 'A - B' }] }), false);
-});
-
-test('shouldUseTicketLayout is only for view mode', () => {
-  const combo = { ticket_type: 'combo', legs: [{ match: 'A - B' }] };
-  assert.equal(shouldUseTicketLayout('view', combo), true);
-  assert.equal(shouldUseTicketLayout('edit', combo), false);
-  assert.equal(shouldUseTicketLayout('create', combo), false);
-  assert.equal(shouldUseTicketLayout('view', null), false);
 });
 
 test('potentialReturn is stake times odds like Coolbet possible payout', () => {

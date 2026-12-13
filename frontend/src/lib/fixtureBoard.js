@@ -31,7 +31,7 @@ export function withFocus(match, focus) {
 export function nextFixture(matches, now = new Date()) {
   const nowMs = now.getTime();
   const sorted = [...matches].sort((a, b) => a.start.localeCompare(b.start));
-  return sorted.find((match) => new Date(match.start).getTime() >= nowMs) || sorted[0] || null;
+  return sorted.find((match) => new Date(match.start).getTime() >= nowMs) || null;
 }
 
 export function tournamentOptions(matches) {

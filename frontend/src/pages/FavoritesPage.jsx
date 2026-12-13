@@ -1,303 +1,254 @@
-import { Plus, Search, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CalendarDays, Check, ChevronDown, Plus, Search, Star, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
+import { EmptyState, LoadError, Panel, SectionHeader } from '../components/ds/Section';
 import FixtureBoard from '../components/FixtureBoard';
 import PageHeader from '../components/PageHeader';
 import { Button } from '../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { Input } from '../components/ui/input';
-import { fetchWithTimeout } from '../lib/fetch';
 import { useFavoriteTeams, useFavoriteToday } from '../lib/queries';
-import { queryClient, queryKeys } from '../lib/queryClient';
+import { fetchJson, queryKeys } from '../lib/queryClient';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const EMPTY_LIST = [];
 const SPORT_LABEL = { football: 'Fotball', tennis: 'Tennis' };
-const SPORT_ORDER = ['football', 'tennis'];
 
-function sportLabel(sport) {
-  return SPORT_LABEL[sport] || sport;
+function favoriteId(team) {
+  return `${team.kind}-${team.sofascore_id}`;
 }
 
-function formatKickoff(iso) {
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return '';
-  return parsed.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' });
+function TeamName({ team }) {
+  return (
+    <span className="min-w-0 text-left">
+      <span className="block truncate text-sm font-medium">{team.name}</span>
+      <span className="block text-xs text-text-muted">{SPORT_LABEL[team.sport] || team.sport}</span>
+    </span>
+  );
 }
 
-function scoreText(match) {
-  if (match.home_score == null && match.away_score == null) return '';
-  return `${match.home_score ?? '–'}–${match.away_score ?? '–'}`;
+function TeamSearch({ teams, add, saving }) {
+  const [text, setText] = useState('');
+  const [query, setQuery] = useState('');
+  const term = text.trim();
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(term), 250);
+    return () => clearTimeout(timer);
+  }, [term]);
+
+  const { data, isPending, isError, refetch } = useQuery({
+    queryKey: ['teamSearch', query],
+    queryFn: ({ signal }) => fetchJson(`/api/favorites/search?query=${encodeURIComponent(query)}`, { signal }),
+    enabled: Boolean(query) && query === term,
+    retry: false,
+  });
+
+  return (
+    <DialogContent className="max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-md grid-cols-[minmax(0,1fr)] overflow-y-auto">
+      <DialogHeader>
+        <DialogTitle>Legg til favoritt</DialogTitle>
+        <DialogDescription>Søk etter et fotballag eller en tennisspiller.</DialogDescription>
+      </DialogHeader>
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-text-muted" aria-hidden="true" />
+        <Input
+          type="search"
+          aria-label="Søk etter lag eller spiller"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          placeholder="Søk etter navn"
+          className="h-10 pl-9"
+        />
+      </div>
+      {term && (
+        <div className="max-h-72 overflow-y-auto text-sm text-text-secondary" aria-live="polite">
+          {term !== query || isPending ? (
+            'Søker…'
+          ) : isError ? (
+            <Button variant="secondary" onClick={() => refetch()}>
+              Søket feilet. Prøv igjen
+            </Button>
+          ) : !data?.teams?.length ? (
+            'Ingen treff'
+          ) : (
+            data.teams.map((team) => {
+              const added = teams.some((item) => favoriteId(item) === favoriteId(team));
+              return (
+                <button
+                  key={favoriteId(team)}
+                  type="button"
+                  disabled={saving || added}
+                  onClick={() => add(team)}
+                  className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-3 text-text-primary transition-colors enabled:hover:bg-elevated"
+                >
+                  <TeamName team={team} />
+                  {added ? (
+                    <span className="inline-flex shrink-0 items-center gap-1 text-xs text-primary">
+                      <Check className="h-4 w-4" />
+                      Følger
+                    </span>
+                  ) : (
+                    <Plus className="h-4 w-4 shrink-0 text-primary" />
+                  )}
+                </button>
+              );
+            })
+          )}
+        </div>
+      )}
+    </DialogContent>
+  );
 }
 
-function isLive(match) {
-  return match?.status === 'inprogress';
+function Today() {
+  const { data: matches = [], isPending, isError, refetch } = useFavoriteToday();
+  if (isError) return <LoadError title="Kunne ikke hente kamper" retry={refetch} />;
+
+  return (
+    <Panel className="min-w-0 overflow-hidden">
+      <SectionHeader title="Kamper i dag" className="p-5" />
+      {isPending && (
+        <p className="px-5 pb-5 text-sm text-text-secondary" role="status">
+          Henter kamper…
+        </p>
+      )}
+      {!isPending && matches.length === 0 && <EmptyState icon={CalendarDays} title="Ingen kamper i dag" />}
+      {Object.entries(SPORT_LABEL).map(([sport, label]) => {
+        const rows = matches.filter((match) => match.sport === sport);
+        if (!rows.length) return null;
+        return (
+          <section key={sport}>
+            <h3 className="eyebrow border-y border-hairline bg-sunken/60 px-5 py-2">{label}</h3>
+            <ul className="divide-y divide-hairline">
+              {rows.map((match) => {
+                const live = match.status === 'inprogress';
+                const time = new Date(match.start);
+                return (
+                  <li
+                    key={match.id}
+                    className="grid grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-3 px-5 py-3 text-sm"
+                  >
+                    <span className="text-xs text-text-muted figure">
+                      {live ? (
+                        <span className="text-primary">LIVE</span>
+                      ) : Number.isNaN(time.getTime()) ? (
+                        '—'
+                      ) : (
+                        time.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' })
+                      )}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate">{match.home}</span>
+                      <span className="block truncate">{match.away}</span>
+                      <span className="block truncate text-xs text-text-muted">{match.tournament}</span>
+                    </span>
+                    {(match.home_score != null || match.away_score != null) && (
+                      <span className="font-medium figure">
+                        {match.home_score ?? '–'}–{match.away_score ?? '–'}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
+    </Panel>
+  );
 }
 
 export default function FavoritesPage() {
-  const [error, setError] = useState(null);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState([]);
-  const [searchError, setSearchError] = useState(null);
-  const [searchLoading, setSearchLoading] = useState(false);
-  const { data: teams = EMPTY_LIST, isLoading: teamsLoading } = useFavoriteTeams();
-  const {
-    data: matches = EMPTY_LIST,
-    error: matchesError,
-    isError: matchesIsError,
-    isFetching: matchesFetching,
-  } = useFavoriteToday();
-
-  const groups = useMemo(() => {
-    return SPORT_ORDER.map((sport) => ({
-      sport,
-      label: sportLabel(sport),
-      matches: matches.filter((match) => match.sport === sport),
-    })).filter((group) => group.matches.length > 0);
-  }, [matches]);
-
-  useEffect(() => {
-    if (!matchesIsError) {
-      setError(null);
-      return undefined;
-    }
-    setError(matchesError?.message || 'Kunne ikke hente kamper');
-    return undefined;
-  }, [matchesError, matchesIsError]);
-
-  useEffect(() => {
-    const query = searchQuery.trim();
-    if (!searchOpen) return undefined;
-    if (!query) {
-      setSearchError(null);
-      setSearchLoading(false);
-      setSearchResults([]);
-      return undefined;
-    }
-    setSearchLoading(true);
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      try {
-        const response = await fetchWithTimeout(
-          `${BACKEND_URL}/api/favorites/search?query=${encodeURIComponent(query)}`,
-          { credentials: 'include' }
-        );
-        const data = await response.json().catch(() => ({}));
-        if (cancelled) return;
-        if (!response.ok) {
-          const detail = typeof data?.detail === 'string' ? data.detail : '';
-          setSearchError(detail || 'Kunne ikke søke');
-          setSearchResults([]);
-          return;
-        }
-        setSearchError(null);
-        setSearchResults(data.teams || []);
-      } catch (err) {
-        if (cancelled) return;
-        setSearchError(err.message || 'Kunne ikke søke');
-        setSearchResults([]);
-      } finally {
-        if (!cancelled) setSearchLoading(false);
-      }
-    }, 250);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [searchOpen, searchQuery]);
-
-  const refresh = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: queryKeys.favoriteTeams }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.favoriteToday }),
-    ]);
-  };
-
-  const addTeam = async (team) => {
-    try {
-      const response = await fetchWithTimeout(`${BACKEND_URL}/api/favorites/teams`, {
-        method: 'POST',
-        credentials: 'include',
+  const { data: teams = [], isPending, isError, refetch } = useFavoriteTeams();
+  const client = useQueryClient();
+  const change = useMutation({
+    mutationFn: ({ method, team: { sofascore_id, kind, name, sport, team_id } }) =>
+      fetchJson('/api/favorites/teams', {
+        method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sofascore_id: team.sofascore_id,
-          kind: team.kind,
-          name: team.name,
-          sport: team.sport,
-          team_id: team.team_id,
-        }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        setSearchError(typeof data?.detail === 'string' ? data.detail : 'Kunne ikke lagre');
-        return;
-      }
-      setSearchOpen(false);
-      setSearchQuery('');
-      await refresh();
-    } catch (err) {
-      setSearchError(err.message || 'Kunne ikke lagre');
-    }
-  };
-
-  const removeTeam = async (team) => {
-    try {
-      const response = await fetchWithTimeout(`${BACKEND_URL}/api/favorites/teams`, {
-        method: 'DELETE',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sofascore_id: team.sofascore_id,
-          kind: team.kind,
-          name: team.name,
-          sport: team.sport,
-        }),
-      });
-      if (!response.ok) {
-        setError('Kunne ikke fjerne laget');
-        return;
-      }
-      await refresh();
-    } catch (err) {
-      setError(err.message || 'Kunne ikke fjerne laget');
-    }
-  };
-
-  const noTeams = !teamsLoading && teams.length === 0;
-  const showToday = matches.length > 0 || (teams.length > 0 && matchesFetching);
+        body: JSON.stringify({ sofascore_id, kind, name, sport, team_id }),
+      }),
+    onSuccess: async (_, { method, team }) => {
+      if (method === 'POST') setSearchOpen(false);
+      toast.success(method === 'POST' ? `Følger ${team.name}` : `Fjernet ${team.name}`);
+      await Promise.all(
+        [queryKeys.favoriteTeams, queryKeys.favoriteToday].map((queryKey) => client.invalidateQueries({ queryKey }))
+      );
+    },
+    onError: () => toast.error('Kunne ikke oppdatere favorittene. Prøv igjen.'),
+  });
 
   return (
-    <div className="space-y-4 animate-fade-in">
+    <div className="space-y-5">
       <PageHeader
-        eyebrow="Følger"
         title="Favoritter"
-        subtitle="Følg dine favorittlag og kommende kamper"
         testId="favorites-title"
-      />
-
-      {error ? (
-        <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {error}
-        </div>
-      ) : null}
-
-      <div className="grid gap-4 lg:grid-cols-[240px_1fr]">
-        <aside className="panel h-fit space-y-4 p-4">
-          <section>
-            <h2 className="eyebrow mb-2.5">Mine lag</h2>
-            {noTeams ? (
-              <p className="text-xs text-text-secondary">Ingen lag favorisert</p>
-            ) : (
-              <ul className="space-y-1">
-                {teams.map((team) => (
-                  <li
-                    key={`${team.kind}-${team.sofascore_id}`}
-                    className="flex items-center justify-between gap-2 text-sm"
-                  >
-                    <span className="min-w-0">
-                      <span className="block truncate">{team.name}</span>
-                      <span className="block text-[11px] text-text-muted">{sportLabel(team.sport)}</span>
-                    </span>
-                    <button
-                      type="button"
-                      aria-label={`Fjern ${team.name}`}
-                      onClick={() => removeTeam(team)}
-                      className="flex h-6 w-6 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-elevated hover:text-text-primary"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          <Button type="button" size="sm" variant="secondary" className="w-full" onClick={() => setSearchOpen(true)}>
-            <Plus className="h-4 w-4" />
-            Legg til lag
+        action={
+          <Button onClick={() => setSearchOpen(true)}>
+            <Plus />
+            Legg til
           </Button>
-        </aside>
-
-        <section className="min-w-0 space-y-4">
-          <FixtureBoard />
-          {showToday ? (
-            <div className="panel overflow-hidden">
-              <div className="border-b border-hairline px-4 py-3">
-                <h2 className="text-[15px] font-semibold">I dag</h2>
-              </div>
-              {matchesFetching && matches.length === 0 ? (
-                <p className="p-4 text-sm text-text-secondary">Henter kamper…</p>
-              ) : null}
-              {groups.map((group) => (
-                <div key={group.sport}>
-                  <div className="border-b border-hairline bg-sunken/60 px-4 py-2">
-                    <h3 className="eyebrow">{group.label}</h3>
-                  </div>
-                  <ul>
-                    {group.matches.map((match) => {
-                      const score = scoreText(match);
-                      return (
-                        <li
-                          key={match.id}
-                          className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-2 border-b border-hairline px-4 py-2.5 last:border-b-0"
-                        >
-                          <span className="text-[11px] text-text-muted tabular-nums">
-                            {isLive(match) ? 'LIVE' : formatKickoff(match.start)}
-                          </span>
-                          <span className="min-w-0">
-                            <span className="block text-sm truncate">{match.home}</span>
-                            <span className="block text-sm truncate text-text-secondary">{match.away}</span>
-                            {match.tournament ? (
-                              <span className="block text-[11px] text-text-muted truncate">{match.tournament}</span>
-                            ) : null}
-                          </span>
-                          <span className="text-sm tabular-nums text-right">{score}</span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          ) : null}
-        </section>
-      </div>
-
-      <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Legg til lag</DialogTitle>
-            <DialogDescription>Søk etter fotballag eller tennisspiller.</DialogDescription>
-          </DialogHeader>
-          <div className="flex gap-2">
-            <Input
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Søk Brann eller Sinner"
+        }
+      />
+      {isPending ? (
+        <div className="skeleton h-48" aria-busy="true" />
+      ) : isError ? (
+        <LoadError title="Kunne ikke laste favorittene" retry={refetch} />
+      ) : !teams.length ? (
+        <Panel>
+          <EmptyState
+            icon={Star}
+            title="Ingen favoritter ennå"
+            description="Følg fotballag og tennisspillere for å se dagens kamper her."
+            action={
+              <Button variant="secondary" onClick={() => setSearchOpen(true)}>
+                <Search />
+                Søk etter lag eller spiller
+              </Button>
+            }
+          />
+        </Panel>
+      ) : (
+        <div className="grid items-start gap-5 md:grid-cols-[minmax(220px,1fr)_minmax(0,2fr)]">
+          <Panel className="min-w-0 p-5">
+            <SectionHeader
+              title="Følger"
+              action={<span className="text-sm text-text-secondary">{teams.length}</span>}
             />
-            <Button type="button" size="icon" variant="secondary" aria-label="Søk">
-              <Search className="h-4 w-4" />
-            </Button>
-          </div>
-          <div className="space-y-1 max-h-72 overflow-y-auto">
-            {searchError ? <p className="text-sm text-destructive">{searchError}</p> : null}
-            {searchLoading ? <p className="text-sm text-text-secondary">Søker…</p> : null}
-            {!searchError && !searchLoading && searchQuery.trim() && searchResults.length === 0 ? (
-              <p className="text-sm text-text-secondary">Ingen treff</p>
-            ) : null}
-            {searchResults.map((team) => (
-              <button
-                key={`${team.kind}-${team.sofascore_id}`}
-                type="button"
-                onClick={() => addTeam(team)}
-                className="w-full rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-elevated"
-              >
-                {team.name}
-                <span className="block text-[11px] text-text-muted">{sportLabel(team.sport)}</span>
-              </button>
-            ))}
-          </div>
-        </DialogContent>
+            <ul className="mt-3 divide-y divide-hairline">
+              {teams.map((team) => (
+                <li key={favoriteId(team)} className="flex items-center justify-between gap-2 py-2">
+                  <TeamName team={team} />
+                  <button
+                    type="button"
+                    aria-label={`Fjern ${team.name}`}
+                    disabled={change.isPending}
+                    onClick={() => change.mutate({ method: 'DELETE', team })}
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-text-muted hover:bg-elevated hover:text-destructive"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+          <Today />
+        </div>
+      )}
+      <details className="group">
+        <summary className="panel flex cursor-pointer list-none items-center gap-3 p-5 font-heading font-bold hover:border-border">
+          <CalendarDays className="h-5 w-5 text-primary" />
+          Arsenals terminliste
+          <ChevronDown className="ml-auto h-4 w-4 text-text-muted group-open:rotate-180" />
+        </summary>
+        <div className="mt-4">
+          <FixtureBoard />
+        </div>
+      </details>
+      <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
+        {searchOpen && (
+          <TeamSearch teams={teams} saving={change.isPending} add={(team) => change.mutate({ method: 'POST', team })} />
+        )}
       </Dialog>
     </div>
   );

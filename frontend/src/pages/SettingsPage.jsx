@@ -1,6 +1,6 @@
-import { Download, Upload } from 'lucide-react';
+import { Copy, Download, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
 import PageHeader from '../components/PageHeader';
 import { Button } from '../components/ui/button';
@@ -10,330 +10,266 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { useAuth } from '../contexts/AuthContext';
 import { fetchWithTimeout, getSessionToken } from '../lib/fetch';
 import { useUsdRate } from '../lib/queries';
-import { invalidateTrackerData } from '../lib/queryClient';
+import { fetchJson, invalidateTrackerData } from '../lib/queryClient';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
-export default function SettingsPage() {
-  const { user } = useOutletContext();
-  const { updateUser } = useAuth();
-  const { data: fx } = useUsdRate();
-  const [currency, setCurrency] = useState(user?.currency || 'NOK');
-  const [unitSize, setUnitSize] = useState(user?.unit_size ? String(user.unit_size) : '');
-  const [savingUnit, setSavingUnit] = useState(false);
-  const [importing, setImporting] = useState(false);
-  const [exporting, setExporting] = useState(false);
-  const [importingCoolbet, setImportingCoolbet] = useState(false);
-  const fileInputRef = useRef(null);
-  const coolbetInputRef = useRef(null);
+async function copyToken() {
+  const token = getSessionToken();
+  if (!token) {
+    toast.error('Logg inn på nytt for å kopiere innloggingstokenet.');
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(token);
+    toast.success('Lim inn tokenet i Chrome-utvidelsen.');
+  } catch {
+    toast.error('Kunne ikke kopiere tokenet.');
+  }
+}
+
+function DataTransfer() {
+  const [busy, setBusy] = useState('');
+  const csv = useRef(null);
+  const coolbet = useRef(null);
+  const { hash } = useLocation();
 
   useEffect(() => {
-    if (user?.unit_size) setUnitSize(String(user.unit_size));
-  }, [user?.unit_size]);
+    if (hash === '#import') document.getElementById('import')?.focus();
+  }, [hash]);
 
-  const handleUnitSizeSave = async (event) => {
-    event.preventDefault();
-    const value = Number(String(unitSize).replace(',', '.'));
-    if (!(value > 0)) {
-      toast.error('Enhet må være større enn 0');
-      return;
-    }
-    setSavingUnit(true);
+  async function download() {
+    setBusy('export');
     try {
-      const response = await fetchWithTimeout(`${BACKEND_URL}/api/auth/currency`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ unit_size: value }),
-      });
-      if (!response.ok) throw new Error('Failed to update unit size');
-      updateUser({ unit_size: value });
-      toast.success('Enhet oppdatert');
-    } catch (error) {
-      console.error('Error updating unit size:', error);
-      toast.error('Enhet må være større enn 0');
-    } finally {
-      setSavingUnit(false);
-    }
-  };
-
-  const handleCurrencyChange = async (newCurrency) => {
-    try {
-      const response = await fetchWithTimeout(`${BACKEND_URL}/api/auth/currency`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ currency: newCurrency }),
-      });
-
-      if (!response.ok) throw new Error('Failed to update currency');
-
-      setCurrency(newCurrency);
-      updateUser({ currency: newCurrency });
-      toast.success('Valuta oppdatert');
-    } catch (error) {
-      console.error('Error updating currency:', error);
-      toast.error('Kunne ikke oppdatere valuta');
-    }
-  };
-
-  const handleExport = async () => {
-    if (exporting) return;
-    setExporting(true);
-    try {
-      const response = await fetchWithTimeout(`${BACKEND_URL}/api/bets/export`, { credentials: 'include' }, 60000);
-
-      if (!response.ok) throw new Error('Failed to export bets');
-
-      const csv = await response.text();
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `bets_export_${new Date().toISOString().split('T')[0]}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.URL.revokeObjectURL(url);
-
+      const response = await fetchWithTimeout(`${process.env.REACT_APP_BACKEND_URL}/api/bets/export`, {}, 60000);
+      if (!response.ok) throw new Error();
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `bets_export_${new Date().toISOString().split('T')[0]}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
       toast.success('Spill eksportert');
-    } catch (error) {
-      console.error('Error exporting bets:', error);
+    } catch {
       toast.error('Kunne ikke eksportere spill');
     } finally {
-      setExporting(false);
+      setBusy('');
     }
-  };
+  }
 
-  const handleImport = (event) => {
-    const file = event.target.files[0];
+  async function upload(event, source) {
+    const [file] = event.target.files;
     if (!file) return;
-
-    setImporting(true);
-
-    // Read file as text to preserve original format
-    const reader = new FileReader();
-    reader.onload = async (e) => {
-      try {
-        const csvData = e.target.result;
-
-        const response = await fetchWithTimeout(`${BACKEND_URL}/api/bets/import`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({ csv_data: csvData }),
-        });
-
-        if (!response.ok) throw new Error('Failed to import bets');
-
-        const result = await response.json();
-        toast.success(`Importert ${result.imported} spill`);
-        await invalidateTrackerData();
-      } catch (error) {
-        console.error('Error importing bets:', error);
-        toast.error('Kunne ikke importere spill');
-      } finally {
-        setImporting(false);
-      }
-    };
-
-    reader.onerror = () => {
-      console.error('Error reading file');
-      toast.error('Kunne ikke lese CSV-fil');
-      setImporting(false);
-    };
-
-    reader.readAsText(file);
-  };
-
-  const handleCoolbetImport = (event) => {
-    const file = event.target.files[0];
-    if (!file) return;
-
-    setImportingCoolbet(true);
-
-    const reader = new FileReader();
-    reader.onload = async (e) => {
-      try {
-        const parsed = JSON.parse(e.target.result);
-        const tickets = Array.isArray(parsed) ? parsed : parsed.tickets;
-
-        if (!Array.isArray(tickets) || tickets.length === 0) {
-          throw new Error('JSON must be an array of tickets');
+    event.target.value = '';
+    setBusy(source);
+    try {
+      const text = await file.text();
+      const json = source === 'coolbet';
+      let payload = { csv_data: text };
+      if (json) {
+        const parsed = JSON.parse(text);
+        const tickets = Array.isArray(parsed) ? parsed : parsed?.tickets;
+        if (!Array.isArray(tickets) || !tickets.length) {
+          toast.error('Fant ingen kuponger i filen.');
+          return;
         }
-
-        const response = await fetchWithTimeout(`${BACKEND_URL}/api/bets/import/coolbet`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({ tickets }),
-        });
-
-        if (!response.ok) throw new Error('Failed to import Coolbet bets');
-
-        const result = await response.json();
-        toast.success(`Coolbet: ${result.imported} new, ${result.updated} updated, ${result.skipped} skipped`);
-        await invalidateTrackerData();
-      } catch (error) {
-        console.error('Error importing Coolbet bets:', error);
-        toast.error(error.message || 'Kunne ikke importere Coolbet JSON');
-      } finally {
-        setImportingCoolbet(false);
-        event.target.value = '';
+        payload = { tickets };
+      } else if (
+        !text
+          .split(/\r?\n/, 1)[0]
+          .split(';')
+          .some((field) => field.replaceAll('"', '') === 'GAME')
+      ) {
+        toast.error('Velg en CSV-fil med semikolon og kolonnen GAME.');
+        return;
       }
-    };
 
-    reader.onerror = () => {
-      toast.error('Kunne ikke lese JSON-fil');
-      setImportingCoolbet(false);
-    };
-
-    reader.readAsText(file);
-  };
+      const result = await fetchJson(
+        json ? '/api/bets/import/coolbet' : '/api/bets/import',
+        {
+          method: 'POST',
+          headers: JSON_HEADERS,
+          body: JSON.stringify(payload),
+        },
+        60000
+      );
+      toast.success(
+        json
+          ? `${result.imported} nye, ${result.updated} oppdaterte og ${result.skipped} hoppet over`
+          : `Importerte ${result.imported} spill`
+      );
+      await invalidateTrackerData();
+    } catch (error) {
+      toast.error(error instanceof SyntaxError ? 'Ugyldig JSON-fil.' : 'Kunne ikke importere spill.');
+    } finally {
+      setBusy('');
+    }
+  }
 
   return (
-    <div className="space-y-6">
-      <PageHeader eyebrow="Konto" title="Innstillinger" subtitle="Valuta og data" testId="settings-title" />
-
-      <section className="panel p-6">
-        <h2 className="mb-1 text-[15px] font-semibold">Chrome-utvidelse</h2>
-        <p className="text-sm text-text-secondary mb-4">
-          Utvidelsen bruker samme Google-innlogging. Kopier token hit og lim det inn der, eller logg inn med Google i
-          utvidelsen.
-        </p>
+    <section
+      className="panel scroll-mt-20 divide-y divide-hairline px-5 sm:px-6"
+      id="import"
+      tabIndex={-1}
+      aria-labelledby="data-title"
+    >
+      <h2 id="data-title" className="py-5 text-base font-bold">
+        Spillhistorikk
+      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-3 py-5">
+        <div className="min-w-0 flex-1 basis-64">
+          <h3 className="text-sm font-medium">Importer fra CSV</h3>
+          <p className="mt-1 text-[13px] text-text-secondary">Bruk semikolon mellom kolonnene.</p>
+          <details className="mt-1 text-[13px] text-text-secondary">
+            <summary className="w-fit cursor-pointer text-primary">Vis kolonner</summary>
+            <p className="mt-2 break-words font-mono text-xs leading-5">
+              DATE, TIME, GAME, BET, ODDS, STAKE, STATUS, RESULT, TIPSTER, SPORT, BOOKIE
+            </p>
+          </details>
+        </div>
+        <input ref={csv} type="file" accept=".csv" onChange={(event) => upload(event, 'csv')} hidden />
         <Button
-          type="button"
-          variant="outline"
-          onClick={async () => {
-            const token = getSessionToken();
-            if (!token) {
-              toast.error('Logg inn på nytt, så kan token kopieres.');
-              return;
-            }
-            try {
-              await navigator.clipboard.writeText(token);
-              toast.success('Token kopiert. Lim det inn i Chrome-utvidelsen.');
-            } catch (_error) {
-              toast.error('Klarte ikke å kopiere token.');
-            }
-          }}
+          data-testid="import-btn"
+          variant="secondary"
+          onClick={() => csv.current.click()}
+          disabled={Boolean(busy)}
         >
-          Kopier innloggingstoken
+          <Upload />
+          {busy === 'csv' ? 'Importerer…' : 'Importer CSV'}
         </Button>
-      </section>
-
-      {/* Currency Settings */}
-      <div className="panel p-6">
-        <h2 className="mb-4 text-[15px] font-semibold">Valuta</h2>
-        <div className="max-w-md">
-          <Label htmlFor="currency">Visningsvaluta</Label>
-          <Select value={currency} onValueChange={handleCurrencyChange}>
-            <SelectTrigger id="currency" className="mt-2">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="NOK">NOK (kr)</SelectItem>
-              <SelectItem value="USD">USD ($)</SelectItem>
-              <SelectItem value="UNITS">Units (U)</SelectItem>
-            </SelectContent>
-          </Select>
-          <p className="text-sm text-text-muted mt-2">
-            {currency === 'USD' && fx?.nok_per_usd
-              ? `1 $ = ${Number(fx.nok_per_usd).toLocaleString('nb-NO')} kr. Kursen oppdateres daglig.`
-              : currency === 'UNITS'
-                ? 'Beløp deles på enhetsstørrelsen, som lagres i kroner.'
-                : 'Beløpene vises i kroner, slik de er lagret fra Coolbet.'}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 py-5">
+        <div className="min-w-0 flex-1 basis-64">
+          <h3 className="text-sm font-medium">Importer fra Coolbet</h3>
+          <p className="mt-1 text-[13px] text-text-secondary">
+            Velg coolbet_bets.json fra sync.py. Kuponger med samme ID oppdateres.
           </p>
-          {currency === 'UNITS' ? (
-            <form onSubmit={handleUnitSizeSave} className="mt-4" data-testid="unit-size-form">
-              <Label htmlFor="unit-size">1 enhet</Label>
-              <Input
-                id="unit-size"
-                inputMode="decimal"
-                value={unitSize}
-                onChange={(event) => setUnitSize(event.target.value)}
-                placeholder="500"
-                className="mt-2"
-                data-testid="unit-size-input"
-              />
-              <Button type="submit" disabled={savingUnit} className="mt-3" data-testid="save-unit-btn">
-                {savingUnit ? 'Lagrer...' : 'Lagre enhet'}
-              </Button>
-            </form>
-          ) : null}
         </div>
+        <input
+          ref={coolbet}
+          type="file"
+          accept=".json,application/json"
+          onChange={(event) => upload(event, 'coolbet')}
+          hidden
+        />
+        <Button
+          data-testid="import-coolbet-btn"
+          variant="secondary"
+          onClick={() => coolbet.current.click()}
+          disabled={Boolean(busy)}
+        >
+          <Upload />
+          {busy === 'coolbet' ? 'Importerer…' : 'Importer Coolbet JSON'}
+        </Button>
       </div>
-
-      {/* Import/Export */}
-      <div className="panel p-6">
-        <h2 className="mb-4 text-[15px] font-semibold">Data</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div>
-            <h3 className="font-medium mb-2">Eksporter spill</h3>
-            <p className="text-sm text-text-secondary mb-3">Last ned alle spill som CSV</p>
-            <Button data-testid="export-btn" onClick={handleExport} disabled={exporting} variant="secondary">
-              <Download className="w-4 h-4 mr-2" />
-              {exporting ? 'Eksporterer...' : 'Eksporter CSV'}
-            </Button>
-          </div>
-
-          <div>
-            <h3 className="font-medium mb-2">Importer spill</h3>
-            <p className="text-sm text-text-secondary mb-3">
-              CSV med semikolon. Kolonner: DATE, TIME, GAME, BET, ODDS, STAKE, STATUS, RESULT, TIPSTER, SPORT, BOOKIE
-            </p>
-            <input ref={fileInputRef} type="file" accept=".csv" onChange={handleImport} className="hidden" />
-            <Button data-testid="import-btn" onClick={() => fileInputRef.current?.click()} disabled={importing}>
-              <Upload className="w-4 h-4 mr-2" />
-              {importing ? 'Importerer...' : 'Importer CSV'}
-            </Button>
-          </div>
-
-          <div className="md:col-span-2">
-            <h3 className="font-medium mb-2">Importer Coolbet</h3>
-            <p className="text-sm text-text-secondary mb-3">
-              Last opp <span className="font-mono text-text-primary">coolbet_bets.json</span> fra{' '}
-              <span className="font-mono text-text-primary">sync.py</span>. Eksisterende kuponger oppdateres på
-              Coolbet-id. For automatisk synk: last den utpakkede Chrome-utvidelsen fra mappen{' '}
-              <span className="font-mono text-text-primary">extension/</span> (se{' '}
-              <span className="font-mono text-text-primary">extension/README.md</span>).
-            </p>
-            <input
-              ref={coolbetInputRef}
-              type="file"
-              accept=".json,application/json"
-              onChange={handleCoolbetImport}
-              className="hidden"
-            />
-            <Button
-              data-testid="import-coolbet-btn"
-              onClick={() => coolbetInputRef.current?.click()}
-              disabled={importingCoolbet}
-            >
-              <Upload className="w-4 h-4 mr-2" />
-              {importingCoolbet ? 'Importerer...' : 'Importer Coolbet JSON'}
-            </Button>
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 py-5">
+        <div>
+          <h3 className="text-sm font-medium">Eksporter spill</h3>
+          <p className="mt-1 text-[13px] text-text-secondary">Last ned alle spillene dine i én CSV-fil.</p>
         </div>
+        <Button data-testid="export-btn" onClick={download} disabled={Boolean(busy)} variant="secondary">
+          <Download />
+          {busy === 'export' ? 'Eksporterer…' : 'Eksporter CSV'}
+        </Button>
       </div>
+    </section>
+  );
+}
 
-      {/* Account Info */}
-      <div className="panel p-6">
-        <h2 className="mb-4 text-[15px] font-semibold">Konto</h2>
-        <dl className="divide-y divide-hairline rounded-lg border border-hairline">
-          <div className="flex items-center justify-between gap-4 px-4 py-3 text-[13px]">
-            <dt className="text-text-secondary">Navn</dt>
-            <dd className="font-medium">{user?.name}</dd>
+export default function SettingsPage() {
+  const { user, updateUser } = useAuth();
+  const { data: fx } = useUsdRate();
+  const currency = user?.currency || 'NOK';
+  const [unitSize, setUnitSize] = useState(user?.unit_size ? String(user.unit_size) : '');
+  const [saving, setSaving] = useState(false);
+
+  async function savePreferences(patch) {
+    setSaving(true);
+    try {
+      await fetchJson('/api/auth/currency', { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify(patch) });
+      updateUser(patch);
+      toast.success(patch.currency ? 'Valuta oppdatert' : 'Enhet oppdatert');
+    } catch {
+      toast.error('Kunne ikke lagre endringen. Prøv igjen.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function saveUnit(event) {
+    event.preventDefault();
+    const value = Number(unitSize.replace(',', '.'));
+    if (!Number.isFinite(value) || value <= 0) {
+      toast.error('Enhetsstørrelsen må være større enn 0.');
+      return;
+    }
+    savePreferences({ unit_size: value });
+  }
+
+  return (
+    <div className="space-y-5">
+      <PageHeader title="Innstillinger" testId="settings-title" />
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.65fr)]">
+        <section className="panel p-5 sm:p-6">
+          <h2 className="mb-4 text-base font-bold">Konto</h2>
+          <p className="break-words text-sm">{user?.name}</p>
+          <p className="mt-1 break-words text-[13px] text-text-secondary">{user?.email}</p>
+          <div className="mt-5 border-t border-hairline pt-5">
+            <Label htmlFor="currency">Visningsvaluta</Label>
+            <Select value={currency} disabled={saving} onValueChange={(value) => savePreferences({ currency: value })}>
+              <SelectTrigger id="currency" className="mt-2">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="NOK">NOK (kr)</SelectItem>
+                <SelectItem value="USD">USD ($)</SelectItem>
+                <SelectItem value="UNITS">Enheter (u)</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="mt-2 text-[13px] text-text-secondary">
+              {currency === 'USD'
+                ? fx?.nok_per_usd
+                  ? `1 $ = ${Number(fx.nok_per_usd).toLocaleString('nb-NO')} kr. Kursen oppdateres daglig.`
+                  : 'Beløp i dollar vises når valutakursen er tilgjengelig.'
+                : currency === 'UNITS'
+                  ? 'Velg hvor mange kroner én enhet tilsvarer.'
+                  : 'Innsats og resultat vises i norske kroner.'}
+            </p>
+            {currency === 'UNITS' && (
+              <form onSubmit={saveUnit} className="mt-4" data-testid="unit-size-form">
+                <Label htmlFor="unit-size">Kroner per enhet</Label>
+                <div className="mt-2 flex items-center gap-2">
+                  <Input
+                    id="unit-size"
+                    inputMode="decimal"
+                    value={unitSize}
+                    onChange={(event) => setUnitSize(event.target.value)}
+                    placeholder="500"
+                    data-testid="unit-size-input"
+                    required
+                  />
+                  <Button type="submit" disabled={saving} data-testid="save-unit-btn">
+                    {saving ? 'Lagrer…' : 'Lagre'}
+                  </Button>
+                </div>
+              </form>
+            )}
           </div>
-          <div className="flex items-center justify-between gap-4 px-4 py-3 text-[13px]">
-            <dt className="text-text-secondary">E-post</dt>
-            <dd className="truncate font-medium">{user?.email}</dd>
-          </div>
-          <div className="flex items-center justify-between gap-4 px-4 py-3 text-[13px]">
-            <dt className="text-text-secondary">Valuta</dt>
-            <dd className="font-medium">{currency}</dd>
-          </div>
-        </dl>
+        </section>
+        <div className="space-y-5">
+          <DataTransfer />
+          <section className="panel p-5 sm:p-6">
+            <h2 className="mb-2 text-base font-bold">Chrome-utvidelse</h2>
+            <p className="mb-4 text-[13px] leading-5 text-text-secondary">
+              Logg inn med Google i utvidelsen for å synkronisere spill fra Coolbet. Du kan også kopiere
+              innloggingstokenet her og lime det inn i utvidelsen. Hold tokenet privat.
+            </p>
+            <Button type="button" variant="outline" onClick={copyToken}>
+              <Copy />
+              Kopier innloggingstoken
+            </Button>
+          </section>
+        </div>
       </div>
     </div>
   );

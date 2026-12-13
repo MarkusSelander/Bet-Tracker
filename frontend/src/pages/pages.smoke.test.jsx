@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import { localDateKey, monthRange } from '../lib/calendar';
 import { chartQuery, parseFilters, previousPeriodRange, toAnalyticsApiSearch, toBetsApiSearch } from '../lib/filters';
+import { setMoneyRates } from '../lib/format';
 import { dashboardSearch } from '../lib/queries';
 import { queryKeys } from '../lib/queryClient';
 import AnalyticsPage from './AnalyticsPage';
@@ -116,16 +117,18 @@ const SUMMARY = {
 
 function seededClient() {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
-  client.setQueryData(queryKeys.dashboard(dashboardSearch()), {
-    summary: SUMMARY,
-    recent: BETS,
-    pending: BETS.filter((bet) => bet.status === 'pending'),
-  });
-  const prev = previousPeriodRange('30');
-  client.setQueryData(
-    queryKeys.analyticsSummary(toAnalyticsApiSearch({ period: 'custom', from: prev.from, to: prev.to })),
-    { ...SUMMARY, stats: { ...STATS, total_profit_loss: 200, roi: 10 } }
-  );
+  for (const period of ['7', '30', '90']) {
+    client.setQueryData(queryKeys.dashboard(dashboardSearch(new Date(), period)), {
+      summary: SUMMARY,
+      recent: BETS,
+      pending: BETS.filter((bet) => bet.status === 'pending'),
+    });
+    const prev = previousPeriodRange(period);
+    client.setQueryData(
+      queryKeys.analyticsSummary(toAnalyticsApiSearch({ period: 'custom', from: prev.from, to: prev.to })),
+      { ...SUMMARY, stats: { ...STATS, total_profit_loss: 200, roi: 10 } }
+    );
+  }
   client.setQueryData(queryKeys.analyticsSummary(chartQuery(parseFilters(''))), SUMMARY);
   client.setQueryData(queryKeys.bets(toBetsApiSearch(parseFilters(''))), BETS);
   const now = new Date();
@@ -134,11 +137,7 @@ function seededClient() {
   return client;
 }
 
-function Shell() {
-  return <Outlet context={{ user: USER }} />;
-}
-
-async function renderAt(path, element) {
+async function renderAt(path, element, user = USER) {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
@@ -147,8 +146,8 @@ async function renderAt(path, element) {
       <QueryClientProvider client={seededClient()}>
         <MemoryRouter initialEntries={[path]}>
           <Routes>
-            <Route element={<Shell />}>
-              <Route path={path} element={element} />
+            <Route element={<Outlet context={{ user }} />}>
+              <Route path={path.split('?')[0]} element={element} />
             </Route>
           </Routes>
         </MemoryRouter>
@@ -224,6 +223,53 @@ test('bets ledger renders rows and expands combo legs', async () => {
   expect(errors).toEqual([]);
 });
 
+test('the new bet shortcut opens creation without discarding the current ledger search', async () => {
+  const view = await renderAt('/bets?new=1&q=Brann', <BetsPage />);
+  try {
+    const dialog = document.querySelector('[data-testid="bet-details-dialog"]');
+    expect(dialog.querySelector('[data-testid="ticket-game"]').value).toBe('');
+    await act(async () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+    expect(document.querySelector('[data-testid="bet-details-dialog"]')).toBeNull();
+    expect(view.container.querySelectorAll('[data-testid^="bet-row-"]')).toHaveLength(1);
+    expect(view.container.querySelector('[data-testid="bet-row-b1"]')).not.toBeNull();
+  } finally {
+    view.cleanup();
+  }
+  expect(errors).toEqual([]);
+});
+
+test('clearing a no-match search restores the ledger and grid with updated open bet totals', async () => {
+  const view = await renderAt('/bets?q=unknown', <BetsPage />);
+  try {
+    expect(view.text).toContain('Ingen spill passer til søket');
+    await act(async () => view.container.querySelector('[aria-label="Tøm søk"]').click());
+    expect(view.container.querySelectorAll('[data-testid^="bet-row-"]')).toHaveLength(3);
+    expect(view.container.querySelector('[data-testid="kpi-active-stake"]').textContent).toContain('100,00 kr');
+    await act(async () => view.container.querySelector('[data-testid="view-grid"]').click());
+    expect(view.container.querySelectorAll('[data-testid^="bet-card-"]')).toHaveLength(3);
+  } finally {
+    view.cleanup();
+  }
+  expect(errors).toEqual([]);
+});
+
+test('ledger distinguishes signed USD results from the possible payout of an open bet', async () => {
+  setMoneyRates({ nokPerUsd: 10 });
+  const view = await renderAt('/bets', <BetsPage />, { ...USER, currency: 'USD' });
+  try {
+    const row = (id) => view.container.querySelector(`[data-testid="bet-row-${id}"]`).textContent;
+    expect(row('b1')).toContain('Vunnet');
+    expect(row('b1')).toContain('+22,00$');
+    expect(row('b3')).toContain('Tapt');
+    expect(row('b3')).toContain('−30,00$');
+    expect(row('b2')).toContain('Åpen');
+    expect(row('b2')).toContain('til 34 $');
+  } finally {
+    view.cleanup();
+    setMoneyRates({ nokPerUsd: null });
+  }
+});
+
 test('calendar renders the heat grid and the selected day', async () => {
   const view = await renderAt('/calendar', <CalendarPage />);
   expect(view.container.querySelector('[data-testid="calendar-day-panel"]')).not.toBeNull();
@@ -239,5 +285,68 @@ test('analytics renders the workspace with breakdowns', async () => {
   expect(view.text).toContain('Hvor kommer resultatet fra?');
   expect(view.container.querySelector('[data-testid="insight-best-sport"]')).not.toBeNull();
   view.cleanup();
+  expect(errors).toEqual([]);
+});
+
+test('selecting a dashboard period updates the heat strip and links while open bets stay all-time', async () => {
+  const view = await renderAt('/dashboard', <Dashboard />);
+  const days = () => view.container.querySelectorAll('[data-testid="heat-strip"] a');
+  try {
+    expect(days()).toHaveLength(30);
+    for (const period of ['7', '90']) {
+      await act(async () => view.container.querySelector(`[aria-label="Siste ${period} dager"]`).click());
+      expect(days()).toHaveLength(Number(period));
+      expect(days()[0].getAttribute('href')).toContain(daysAgo(Number(period) - 1));
+      expect(view.container.querySelector('[data-testid="dashboard-chart-link"]').getAttribute('href')).toBe(
+        `/analytics?period=${period}`
+      );
+      expect(view.container.querySelector('[data-testid="dashboard-pending-link"]').getAttribute('href')).toBe(
+        '/bets?status=pending'
+      );
+      expect(
+        view.container.querySelector('[data-testid="dashboard-outcomes"] a[href*="status=won"]').getAttribute('href')
+      ).toBe(`/bets?period=${period}&status=won`);
+    }
+  } finally {
+    view.cleanup();
+  }
+  expect(errors).toEqual([]);
+});
+
+test('a settled single ticket identifies the match and result, while an open ticket shows possible payout', async () => {
+  const view = await renderAt('/dashboard', <Dashboard />);
+  const dialog = () => document.querySelector('[data-testid="bet-details-dialog"]');
+  try {
+    await act(async () => view.container.querySelector('[data-testid="recent-bet-b1"]').click());
+    expect(Array.from(dialog().querySelectorAll('h2'), (node) => node.textContent)).toContain('Brann vs Molde');
+    expect(dialog().textContent).toContain('+220,00kr');
+    expect(dialog().textContent).not.toContain('Mulig utbetaling');
+    await act(async () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+    await act(async () => view.container.querySelector('[data-testid="pending-bet-b2"]').click());
+    expect(dialog().textContent).toContain('Mulig utbetaling');
+    expect(dialog().textContent).toContain('340,00kr');
+    expect(dialog().textContent).toContain('Liverpool vs Spurs');
+  } finally {
+    view.cleanup();
+  }
+  expect(errors).toEqual([]);
+});
+
+test('stake input uses the stored kroner amount and previews the selected display unit', async () => {
+  setMoneyRates({ nokPerUsd: 10 });
+  const view = await renderAt('/bets', <BetsPage />, { ...USER, currency: 'USD' });
+  try {
+    await act(async () =>
+      view.container.querySelector('[data-testid="bet-row-b1"] button[aria-label^="Vis detaljer"]').click()
+    );
+    await act(async () => document.querySelector('[data-testid="bet-details-edit"]').click());
+    const input = document.querySelector('[data-testid="ticket-stake"]');
+    expect(input.value).toBe('200');
+    expect(input.parentElement.textContent).toContain('kr');
+    expect(input.closest('form').textContent).toContain('20,00 $');
+  } finally {
+    view.cleanup();
+    setMoneyRates({ nokPerUsd: null });
+  }
   expect(errors).toEqual([]);
 });

@@ -23,8 +23,6 @@ export const queryKeys = {
   analyticsSummary: (search) => ['analytics', 'summary', search || ''],
   bets: (search) => ['bets', 'list', search || ''],
   bet: (betId) => ['bets', 'detail', betId],
-  recentBets: (limit) => ['bets', 'recent', limit],
-  pendingBets: (limit) => ['bets', 'pending', limit],
   calendarBets: (from, to) => ['bets', 'calendar', from, to],
   favoriteTeams: ['favorites', 'teams'],
   favoriteToday: ['favorites', 'today'],

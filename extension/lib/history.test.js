@@ -24,7 +24,6 @@ const {
   formatLastSync,
   historyQuery,
   importUrl,
-  latestBetCreatedAt,
   coolbetSessionKey,
   isCoolbetLoginRequest,
   loginPayload,
@@ -814,16 +813,34 @@ test("formatLastSync shows a real time for stored sync timestamps", () => {
   assert.ok(text.includes("2026"));
 });
 
-test("latestBetCreatedAt uses the newest Coolbet import time", () => {
-  assert.equal(latestBetCreatedAt([]), null);
-  assert.equal(
-    latestBetCreatedAt([
-      { created_at: "2026-08-01T10:00:00.000Z" },
-      { created_at: "2026-09-04T18:30:00.000Z" },
-      { created_at: "2026-07-01T00:00:00.000Z" },
-    ]),
-    Date.parse("2026-09-04T18:30:00.000Z")
-  );
+test("popup reads the account sync time without downloading ticket IDs", async () => {
+  const requests = [];
+  const local = { apiUrl: "https://api.example.com", sessionToken: "test" };
+  const profile = {};
+  const elements = {};
+  const sandbox = {
+    CoolbetHistory: require("./history.js"),
+    chrome: {
+      runtime: { sendMessage: async () => ({}) },
+      storage: {
+        local: { get: async () => local, set: async (fields) => Object.assign(local, fields) },
+        onChanged: { addListener() {} },
+      },
+    },
+    document: { getElementById: (id) => (elements[id] = { style: {}, addEventListener() {} }) },
+    fetch: async (url) => {
+      requests.push(url);
+      return { ok: true, json: async () => profile };
+    },
+  };
+  await vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "popup.js"), "utf8"), sandbox);
+  assert.deepEqual(requests, ["https://api.example.com/api/auth/me"]);
+  assert.equal(elements["last-sync"].textContent, "Sist synket: aldri");
+  profile.last_coolbet_sync_at = "2026-09-04T18:30:00.000Z";
+  await sandbox.refresh();
+  assert.equal(local.lastSyncAt, Date.parse(profile.last_coolbet_sync_at));
+  await sandbox.refresh();
+  assert.equal(requests.length, 2);
 });
 
 test("computeSyncProgress maps sync phases to rising percent and a label", () => {
@@ -902,6 +919,35 @@ test("content script asks history.js which unseen tickets to fetch and which nee
   assert.match(src, /CoolbetHistory\.resolveHasNextPage/);
   assert.match(src, /CoolbetHistory\.pageAlreadySeen/);
   assert.match(src, /fullHistory/);
+});
+
+test("history sync stops at a repeated page and never refetches an earlier pending ticket", async () => {
+  const pages = [["a"], ["b"], ["a", "b"]];
+  const progress = [];
+  let onMessage;
+  const sandbox = {
+    CoolbetHistory: require("./history.js"),
+    chrome: { runtime: {
+      onMessage: { addListener: (fn) => { onMessage = fn; } },
+      sendMessage: (message) => progress.push(message),
+    } },
+    window: { addEventListener() {} },
+    location: { pathname: "/" },
+    setTimeout: (fn) => fn(),
+    fetch: async () => {
+      const ids = pages.shift();
+      assert.ok(ids, "unexpected extra request");
+      return { ok: true, json: async () => ({ total_pages: 4, tickets: ids.map((id) => ({ id })) }) };
+    },
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "content.js"), "utf8"), sandbox);
+  const result = await new Promise((resolve) => onMessage({
+    type: "FETCH_TICKETS", auth: { cbauth: "test" }, fullHistory: true, pendingIds: ["a"],
+  }, null, resolve));
+  assert.equal(result.status, "ok", result.error);
+  assert.equal(result.historyComplete, true);
+  assert.deepEqual(Array.from(result.tickets, (ticket) => ticket.id), ["a", "b"]);
+  assert.deepEqual(progress.map((item) => item.totalPages), [4, 4]);
 });
 
 test("background reads the full history once and then only the newest page", () => {

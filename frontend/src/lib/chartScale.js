@@ -19,16 +19,6 @@ export function niceTicks(min, max, count = 4) {
   return ticks;
 }
 
-/**
- * Domain for a secondary axis that keeps its bars inside the bottom `band` of the plot,
- * with zero in the middle of that band.
- */
-export function bandDomain(maxAbsValue, band = 0.2) {
-  const a = maxAbsValue > 0 ? maxAbsValue : 1;
-  return [-a, a * (2 / band - 1)];
-}
-
-/** Domain for the main series that leaves room below for the band and a little air above. */
 export function curveDomain(min, max, { bottom = 0.08, top = 0.1 } = {}) {
   const lo = Math.min(0, min);
   const hi = Math.max(0, max);

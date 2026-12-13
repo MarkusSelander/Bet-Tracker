@@ -27,12 +27,19 @@ export function MetricRail({ children, className, columns = 'lg:grid-cols-5', wi
   );
 }
 
-export function Metric({ label, value, hint, to, onClick, testId, ariaLabel, children, className }) {
+export function Metric({ label, icon: Icon, value, hint, to, onClick, testId, ariaLabel, children, className }) {
   const interactive = Boolean(to || onClick);
   const body = (
     <>
       <span className="flex items-center justify-between gap-2">
-        <span className="eyebrow">{label}</span>
+        {Icon ? (
+          <span className="inline-flex items-center gap-2 text-[13px] font-medium text-text-secondary">
+            <Icon className="h-4 w-4" aria-hidden="true" />
+            {label}
+          </span>
+        ) : (
+          <span className="eyebrow">{label}</span>
+        )}
         {interactive ? (
           <ArrowUpRight
             className="h-3.5 w-3.5 text-text-muted opacity-0 -translate-x-0.5 translate-y-0.5 transition-all duration-200 ease-out group-hover:opacity-100 group-hover:translate-x-0 group-hover:translate-y-0 group-focus-visible:opacity-100"
@@ -40,7 +47,7 @@ export function Metric({ label, value, hint, to, onClick, testId, ariaLabel, chi
           />
         ) : null}
       </span>
-      <span className="mt-2.5 block font-heading text-[22px] font-semibold leading-none tracking-tight figure">
+      <span className="mt-2.5 block font-heading text-[clamp(0.9375rem,14cqw,1.375rem)] font-bold leading-none tracking-tight figure">
         {value}
       </span>
       {hint ? <span className="mt-2 block truncate text-xs text-text-muted">{hint}</span> : null}
@@ -48,9 +55,9 @@ export function Metric({ label, value, hint, to, onClick, testId, ariaLabel, chi
     </>
   );
   const base = cn(
-    'group relative block min-w-0 bg-surface px-4 py-4 sm:px-5 text-left',
+    'group relative block min-w-0 bg-surface px-4 py-4 sm:px-5 text-left [container-type:inline-size]',
     interactive &&
-      'transition-colors duration-150 hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none',
+      'transition-colors duration-150 hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary',
     className
   );
 

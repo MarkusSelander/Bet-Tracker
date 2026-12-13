@@ -45,7 +45,7 @@ test('svakeste dag i rapporten er et negativt beløp uten anførselstegn', async
         },
       ],
       'NOK',
-      {}
+      { period: '90' }
     );
     await exportAnalyticsToPDF({ total_profit_loss: -4346.47, total_bets: 2, total_stake: 1000, roi: -10 }, 'NOK', {
       chartData,
@@ -61,6 +61,7 @@ test('svakeste dag i rapporten er et negativt beløp uten anførselstegn', async
   }
 
   const dashboard = pdfText(files[0]);
+  assert.ok(dashboard.includes('Siste 90 dager'), 'rapporten bruker valgt periode');
   assert.ok(dashboard.includes(`(+11${NBSP}542,75 kr)`), 'beste dag skal fortsatt ha plusstegn');
   assert.ok(dashboard.includes('(-250,00 kr)'), 'negativt spillresultat skal være et tall');
 });

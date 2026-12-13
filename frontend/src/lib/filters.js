@@ -1,3 +1,5 @@
+import { localDateKey } from './calendar.js';
+
 const VALID_PERIODS = new Set(['7', '30', '90', '365', 'all', 'custom']);
 const ODDS_BOUNDS = {
   '1.00-1.50': { odds_min: 1, odds_max: 1.5 },
@@ -49,14 +51,6 @@ const PIE_STATUS = {
 };
 const ODDS_RANGES = Object.keys(ODDS_BOUNDS);
 
-function pad(value) {
-  return String(value).padStart(2, '0');
-}
-
-function localDateKey(date) {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
 function toParams(input) {
   if (!input) return new URLSearchParams();
   if (typeof input === 'string') {
@@ -99,7 +93,7 @@ function periodToRange(period, now = new Date(), custom = {}) {
   if (!days) return { from: '', to: '' };
   const end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const start = new Date(end);
-  start.setDate(start.getDate() - days);
+  start.setDate(start.getDate() - days + 1);
   return { from: localDateKey(start), to: localDateKey(end) };
 }
 
@@ -108,10 +102,8 @@ function previousPeriodRange(period, now = new Date()) {
   const days = Number(period);
   if (!days) return null;
   const end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  end.setDate(end.getDate() - days - 1);
-  const start = new Date(end);
-  start.setDate(start.getDate() - days);
-  return { from: localDateKey(start), to: localDateKey(end) };
+  end.setDate(end.getDate() - days);
+  return periodToRange(period, end);
 }
 
 function resolvedRange(filters = {}, now = new Date()) {
@@ -155,18 +147,9 @@ function toAnalyticsApiSearch(filters = {}, now = new Date()) {
 }
 
 function chartQuery(filters = {}, now = new Date()) {
-  const params = new URLSearchParams();
-  const period = filters.period || 'all';
-  const range = resolvedRange(filters, now);
-  if (period === 'all' && !range.from && !range.to) {
-    params.set('days', 'all');
-  }
-  if (range.from) params.set('date_from', range.from);
-  if (range.to) params.set('date_to', range.to);
-  if (filters.sport && filters.sport !== 'all') params.set('sport', filters.sport);
-  if (filters.bookie && filters.bookie !== 'all') params.set('bookie', filters.bookie);
-  if (filters.tipster && filters.tipster !== 'all') params.set('tipster', filters.tipster);
-  return params.toString();
+  const search = toAnalyticsApiSearch(filters, now);
+  if ((filters.period && filters.period !== 'all') || filters.from || filters.to) return search;
+  return search ? `days=all&${search}` : 'days=all';
 }
 
 function toBetsApiSearch(filters = {}, now = new Date()) {

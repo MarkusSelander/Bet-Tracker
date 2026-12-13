@@ -1,19 +1,13 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { betsPath } from '../lib/filters';
 import { formatCurrency, formatPercent } from '../lib/format';
-import { heatLevel, heatStyle, maxAbs } from '../lib/tone';
+import { heatLevel, heatStyle, maxAbs, toneTextClass } from '../lib/tone';
 import { cn } from '../lib/utils';
 import HeatLegend from './ds/HeatLegend';
 import { Metric, MetricRail } from './ds/Metric';
 import Money from './ds/Money';
 import { Panel } from './ds/Section';
 import { Button } from './ui/button';
-
-function signedClass(value, strong = false) {
-  if (value > 0) return strong ? 'text-primary-strong' : 'text-primary';
-  if (value < 0) return strong ? 'text-destructive-strong' : 'text-destructive';
-  return 'text-text-secondary';
-}
 
 export default function CalendarYearView({ year, model, months, currentMonth, currency, onYearChange, onSelectMonth }) {
   const { kpis } = model;
@@ -44,7 +38,7 @@ export default function CalendarYearView({ year, model, months, currentMonth, cu
         <Metric
           label="ROI"
           testId="calendar-year-roi-card"
-          value={<span className={signedClass(kpis.roi)}>{formatPercent(kpis.roi, 1, { signed: true })}</span>}
+          value={<span className={toneTextClass(kpis.roi)}>{formatPercent(kpis.roi, 1, { signed: true })}</span>}
         />
         <Metric
           label="Beste / verste måned"
@@ -137,7 +131,7 @@ export default function CalendarYearView({ year, model, months, currentMonth, cu
                           currency={currency}
                           digits={0}
                           signed
-                          tone={signedClass(cell.profit, strong)}
+                          tone={toneTextClass(cell.profit, strong)}
                           className="block font-heading text-[19px] font-semibold leading-none tracking-tight"
                           unitClassName="text-[0.6em] text-current opacity-70"
                         />
@@ -151,7 +145,7 @@ export default function CalendarYearView({ year, model, months, currentMonth, cu
                     </span>
                     {cell.hasSettled ? (
                       <span className="mt-1 flex flex-wrap gap-x-2.5 text-[11px] font-medium figure">
-                        <span className={signedClass(cell.roi, strong)}>ROI {formatPercent(cell.roi)}</span>
+                        <span className={toneTextClass(cell.roi, strong)}>ROI {formatPercent(cell.roi)}</span>
                         {cell.won + cell.lost > 0 ? (
                           <span className="text-text-secondary">Treff {formatPercent(cell.winRate, 0)}</span>
                         ) : null}
