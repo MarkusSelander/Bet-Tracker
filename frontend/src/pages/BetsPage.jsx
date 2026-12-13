@@ -115,13 +115,13 @@ export default function BetsPage() {
   const apiSearch = toBetsApiSearch(filters);
   const query = useBets(apiSearch);
   const bets = query.data || EMPTY;
-  const filtered = useMemo(() => filterBets(bets, filters), [bets, filters]);
   const [sort, setSort] = useState({ key: 'date', dir: 'desc' });
-  const sorted = useMemo(() => sortBets(filtered, sort.key, sort.dir), [filtered, sort]);
+  const ordered = useMemo(() => sortBets(bets, sort.key, sort.dir), [bets, sort]);
+  const filtered = useMemo(() => filterBets(ordered, filters), [ordered, filters]);
   const [view, setView] = useState('list');
   const [requestedPage, setPage] = useState(1);
   const ledger = useRef(null);
-  const pages = Math.ceil(sorted.length / PAGE_SIZE);
+  const pages = Math.ceil(filtered.length / PAGE_SIZE);
   const page = Math.min(requestedPage, pages);
   const [dialog, setDialog] = useState(null);
   const ticket = search.get('new') === '1' ? { mode: 'create' } : dialog;
@@ -227,7 +227,7 @@ export default function BetsPage() {
           <div className="skeleton h-10" />
           <div className="skeleton h-80" />
         </div>
-      ) : sorted.length ? (
+      ) : filtered.length ? (
         <>
           <BetMetrics
             bets={filtered}
@@ -235,9 +235,9 @@ export default function BetsPage() {
             onPending={() => patchFilters({ status: filters.status === 'pending' ? '' : 'pending' })}
           />
           <section className="scroll-mt-20 space-y-3 lg:scroll-mt-4" ref={ledger} aria-label="Spilliste">
-            <LedgerToolbar count={sorted.length} view={view} onView={setView} sort={sort} onSort={changeSort} />
+            <LedgerToolbar count={filtered.length} view={view} onView={setView} sort={sort} onSort={changeSort} />
             <BetLedger
-              bets={sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)}
+              bets={filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)}
               currency={currency}
               onOpen={(bet) => setDialog({ mode: 'view', bet })}
               sort={sort}

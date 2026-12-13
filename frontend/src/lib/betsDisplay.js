@@ -95,16 +95,19 @@ export function computeActiveKpis(bets) {
   };
 }
 
+const byName = new Intl.Collator('nb');
+
 export function sortBets(bets, key, dir = 'desc') {
-  if (!key) return bets || [];
+  if (!key || !bets?.length) return bets || [];
   const get = SORT_GETTERS[key] || ((bet) => bet[key]);
   const mul = dir === 'asc' ? 1 : -1;
-  return [...(bets || [])].sort((a, b) => {
-    const va = get(a);
-    const vb = get(b);
-    if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * mul;
-    return String(va).localeCompare(String(vb), 'nb') * mul;
+  // Extract labels from combo legs once per ticket, not for every comparison.
+  const entries = bets.map((bet) => ({ bet, value: get(bet) }));
+  entries.sort(({ value: a }, { value: b }) => {
+    if (typeof a === 'number' && typeof b === 'number') return (a - b) * mul;
+    return byName.compare(a, b) * mul;
   });
+  return entries.map(({ bet }) => bet);
 }
 
 export function nextSortState(currentKey, currentDir, clickedKey) {

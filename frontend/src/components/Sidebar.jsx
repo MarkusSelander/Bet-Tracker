@@ -13,6 +13,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { preloadPage } from '../lib/pageLoaders';
 import { cn } from '../lib/utils';
 import BrandMark from './BrandMark';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
@@ -39,6 +40,8 @@ function NavItem({ page, icon: Icon, label, onClick }) {
     <NavLink
       to={`/${page}`}
       data-testid={`nav-${page}`}
+      onFocus={() => preloadPage(page)}
+      onPointerDown={() => preloadPage(page)}
       onClick={onClick}
       className={({ isActive }) =>
         cn(

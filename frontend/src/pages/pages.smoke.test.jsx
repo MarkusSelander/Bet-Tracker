@@ -375,13 +375,20 @@ test('focusing a daily result marks the curve and arrow keys keep calendar links
   try {
     const days = view.container.querySelectorAll('[data-testid="heat-strip"] a');
     const point = () => view.container.querySelector('.recharts-reference-dot');
+    const preview = () => view.container.querySelector('[data-testid="daily-preview"]');
     await act(async () => days[29].focus());
     expect(point()).not.toBeNull();
+    expect(preview().textContent).toContain('+220,00 kr');
     await act(async () => days[29].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })));
     expect(document.activeElement).toBe(days[28]);
     expect(days[28].getAttribute('href')).toContain(daysAgo(1));
+    expect(preview().textContent).toContain('+900,00 kr');
     await act(async () => days[0].focus());
     expect(point()).toBeNull();
+    expect(preview().textContent).toContain('Ingen spill');
+    await act(async () => days[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    expect(preview()).toBeNull();
+    expect(document.activeElement).toBe(days[0]);
   } finally {
     view.cleanup();
   }

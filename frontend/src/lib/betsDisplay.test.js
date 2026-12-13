@@ -109,3 +109,25 @@ test('sortBets orders by date and toggles through nextSortState', () => {
   assert.deepEqual(nextSortState('date', 'desc', 'date'), { key: 'date', dir: 'asc' });
   assert.deepEqual(nextSortState('match', 'desc', 'match'), { key: 'date', dir: 'desc' });
 });
+
+test('match sorting computes one label per row and preserves ties without changing the query cache', () => {
+  let reads = 0;
+  const source = ['Ås', 'Oslo', 'Bergen', 'Ørn', 'Oslo', 'Ås', 'Aalborg'];
+  const bets = Object.freeze(
+    source.map((match, id) => ({
+      id,
+      get game() {
+        reads++;
+        return match;
+      },
+    }))
+  );
+  const sorted = sortBets(bets, 'match', 'asc');
+  const expected = [...bets].sort((a, b) => source[a.id].localeCompare(source[b.id], 'nb'));
+  assert.deepEqual(
+    sorted.map(({ id }) => id),
+    expected.map(({ id }) => id)
+  );
+  assert.equal(reads, source.length);
+  assert.equal(bets[0].id, 0);
+});

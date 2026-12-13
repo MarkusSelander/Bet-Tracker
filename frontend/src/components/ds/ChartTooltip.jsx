@@ -1,17 +1,20 @@
 import { cn } from '../../lib/utils';
 
+const longDate = new Intl.DateTimeFormat('nb-NO', { weekday: 'long', day: 'numeric', month: 'long' });
+const shortDate = new Intl.DateTimeFormat('nb-NO', { day: 'numeric', month: 'short' });
+
 export function formatLongDate(isoDate) {
   if (!isoDate) return '';
   const date = new Date(`${isoDate}T12:00:00`);
   if (Number.isNaN(date.getTime())) return isoDate;
-  return date.toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'long' });
+  return longDate.format(date);
 }
 
 export function formatShortDate(isoDate) {
   if (!isoDate) return '';
   const date = new Date(`${isoDate}T12:00:00`);
   if (Number.isNaN(date.getTime())) return isoDate;
-  return date.toLocaleDateString('nb-NO', { day: 'numeric', month: 'short' }).replace(/\.$/, '');
+  return shortDate.format(date).replace(/\.$/, '');
 }
 
 /** Shared frame for Recharts tooltips. Rows: { label, value, className?, divider? }. */

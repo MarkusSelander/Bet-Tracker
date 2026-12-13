@@ -1,7 +1,6 @@
 import { getRedirectResult, onAuthStateChanged, signOut } from 'firebase/auth';
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { authErrorMessage, networkErrorMessage } from '../lib/authForm';
-import { preloadDashboard } from '../lib/dashboardLoader';
 import {
   AUTH_SUBMIT_TIMEOUT_MS,
   fetchAuth,
@@ -11,7 +10,7 @@ import {
   setSessionToken,
 } from '../lib/fetch';
 import { getFirebaseAuth, isFirebaseReady } from '../lib/firebase';
-import { prefetchDashboard } from '../lib/queries';
+import { preloadPage } from '../lib/pageLoaders';
 import { queryClient } from '../lib/queryClient';
 import {
   SESSION_RESTORE_GRACE_MS,
@@ -123,7 +122,6 @@ export const AuthProvider = ({ children }) => {
     queryClient.clear();
     setUser(userData);
     setLoading(false);
-    prefetchDashboard().catch(() => {});
     return userData;
   }, []);
 
@@ -143,7 +141,6 @@ export const AuthProvider = ({ children }) => {
               if (epoch.current === generation) {
                 setUser(existing);
                 setLoading(false);
-                prefetchDashboard().catch(() => {});
               }
               return existing;
             }
@@ -186,7 +183,6 @@ export const AuthProvider = ({ children }) => {
       if (cancelled || epoch.current !== applyGeneration) return;
       setUser(next);
       setLoading(false);
-      if (next) prefetchDashboard().catch(() => {});
     };
 
     // Gyldig sesjon vises med en gang, uten å vente på Firebase.
@@ -299,13 +295,9 @@ export const AuthProvider = ({ children }) => {
 
 // Start sesjonssjekken før React har tegnet, så innloggede ikke venter på Firebase.
 if (typeof window !== 'undefined' && sessionCheckPlan(getSessionToken()).immediate) {
-  preloadDashboard();
-  const tokenAtStart = getSessionToken();
-  readCurrentSession()
-    .then((user) => {
-      if (user && getSessionToken() === tokenAtStart) prefetchDashboard().catch(() => {});
-    })
-    .catch((error) => {
-      if (!isAuthTimeoutError(error)) console.error('Auth check failed:', error);
-    });
+  const page = window.location.pathname.split('/')[1] || 'dashboard';
+  preloadPage(page);
+  readCurrentSession().catch((error) => {
+    if (!isAuthTimeoutError(error)) console.error('Auth check failed:', error);
+  });
 }

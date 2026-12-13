@@ -6,9 +6,10 @@ function asArray(value) {
   return Array.isArray(value) ? value : [];
 }
 
-export function useUsdRate() {
+export function useUsdRate(currency) {
   return useQuery({
     queryKey: queryKeys.usdRate,
+    enabled: currency === 'USD',
     queryFn: () => fetchJson('/api/fx/usd'),
     staleTime: 6 * 60 * 60 * 1000,
     retry: false,
@@ -30,8 +31,8 @@ function dashboardQueryOptions(period = '30') {
   const qs = search ? `?${search}` : '';
   return {
     queryKey: queryKeys.dashboard(search),
-    queryFn: async () => {
-      const payload = await fetchJson(`/api/dashboard${qs}`);
+    queryFn: async ({ signal }) => {
+      const payload = await fetchJson(`/api/dashboard${qs}`, { signal });
       return {
         period,
         summary: payload?.summary ?? null,
@@ -47,15 +48,15 @@ export function useDashboard(period) {
   return useQuery({ ...dashboardQueryOptions(period), placeholderData: keepPreviousData });
 }
 
-export function prefetchDashboard(client = queryClient) {
-  return client.prefetchQuery(dashboardQueryOptions());
+export function prefetchDashboard(period) {
+  return queryClient.prefetchQuery(dashboardQueryOptions(period));
 }
 
 export function useAnalyticsSummary(search, keepPrevious = true) {
   const qs = search ? `?${search}` : '';
   return useQuery({
     queryKey: queryKeys.analyticsSummary(search),
-    queryFn: () => fetchJson(`/api/analytics/summary${qs}`),
+    queryFn: ({ signal }) => fetchJson(`/api/analytics/summary${qs}`, { signal }),
     staleTime: STALE_STATS_MS,
     placeholderData: keepPrevious ? keepPreviousData : undefined,
   });
@@ -72,7 +73,7 @@ export function useBets(search) {
   const qs = params.toString();
   return useQuery({
     queryKey: queryKeys.bets(search),
-    queryFn: async () => asArray(await fetchJson(`/api/bets?${qs}`)),
+    queryFn: async ({ signal }) => asArray(await fetchJson(`/api/bets?${qs}`, { signal })),
     staleTime: STALE_LIST_MS,
     placeholderData: keepPreviousData,
   });
@@ -91,8 +92,8 @@ export function useCalendarBets(dateFrom, dateTo, { includeLegs = true, enabled 
   const search = `date_from=${encodeURIComponent(dateFrom)}&date_to=${encodeURIComponent(dateTo)}`;
   return useQuery({
     queryKey: [...queryKeys.calendarBets(dateFrom, dateTo), includeLegs ? 'legs' : 'flat'],
-    queryFn: async () =>
-      asArray(await fetchJson(`/api/bets?${search}${includeLegs ? '&include_legs=true' : ''}`, {}, 15000)),
+    queryFn: async ({ signal }) =>
+      asArray(await fetchJson(`/api/bets?${search}${includeLegs ? '&include_legs=true' : ''}`, { signal }, 15000)),
     staleTime: STALE_LIST_MS,
     placeholderData: keepPreviousData,
     enabled: enabled && Boolean(dateFrom && dateTo),

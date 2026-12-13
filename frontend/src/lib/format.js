@@ -24,11 +24,19 @@ export function convertFromNok(value, currency = 'NOK') {
   return amount;
 }
 
+const formatters = new Map();
+
 function formatNumber(amount, digits) {
-  return amount.toLocaleString('nb-NO', {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  });
+  if (!formatters.has(digits)) {
+    formatters.set(
+      digits,
+      new Intl.NumberFormat('nb-NO', {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+      })
+    );
+  }
+  return formatters.get(digits).format(amount);
 }
 
 export function formatCurrency(value, currency = 'NOK', digits = 2) {
@@ -68,7 +76,7 @@ export function formatSignedCurrency(value, currency = 'NOK', digits = 2) {
 export function formatPercent(value, digits = 1, { signed = false } = {}) {
   const n = Number(value);
   if (!Number.isFinite(n)) return '–';
-  const body = Math.abs(n).toLocaleString('nb-NO', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const body = formatNumber(Math.abs(n), digits);
   const sign = n < 0 ? '−' : signed && n > 0 ? '+' : '';
   return `${sign}${body} %`;
 }

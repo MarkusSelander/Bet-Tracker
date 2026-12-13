@@ -1,9 +1,10 @@
 import { CalendarX2, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
 import BetSummary from '../components/BetSummary';
 import BetTicketDialog from '../components/BetTicketDialog';
 import CalendarYearView from '../components/CalendarYearView';
+import { formatLongDate as formatDayHeading } from '../components/ds/ChartTooltip';
 import HeatLegend from '../components/ds/HeatLegend';
 import { Metric, MetricRail, SplitBar } from '../components/ds/Metric';
 import Money from '../components/ds/Money';
@@ -50,12 +51,6 @@ const VIEW_OPTIONS = [
   { value: 'day', label: 'Dag', testId: 'calendar-view-day' },
   { value: 'month', label: 'Måned', testId: 'calendar-view-month' },
 ];
-
-function formatDayHeading(dateStr) {
-  const parsed = new Date(`${dateStr}T12:00:00`);
-  if (Number.isNaN(parsed.getTime())) return dateStr;
-  return parsed.toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'long' });
-}
 
 function formatKpiDate(dateStr) {
   if (!dateStr) return '—';
@@ -203,6 +198,16 @@ function WeekCell({ week, weekNumber, max, currency }) {
   );
 }
 
+function useCalendarModels(year, month, showYear, bets) {
+  return useMemo(
+    () => ({
+      model: buildCalendarModel(year, month, showYear ? EMPTY_BETS : bets),
+      yearModel: showYear ? buildYearModel(year, bets) : null,
+    }),
+    [year, month, showYear, bets]
+  );
+}
+
 export default function CalendarPage() {
   const { user } = useOutletContext();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -237,8 +242,7 @@ export default function CalendarPage() {
         ? todayKey
         : dateFrom;
 
-  const model = buildCalendarModel(safeYear, monthIndex, isMonthView ? EMPTY_BETS : bets);
-  const yearModel = isMonthView ? buildYearModel(safeYear, bets) : null;
+  const { model, yearModel } = useCalendarModels(safeYear, monthIndex, isMonthView, bets);
   const selectedDay = model.byDate[selectedDate] || { bets: [], profit: 0, won: 0, lost: 0, pending: 0, count: 0 };
   const dayMax = maxAbs(model.cells.filter((cell) => !cell.empty && cell.hasSettled).map((cell) => cell.profit));
   const weekMax = maxAbs(model.weeks.map((week) => week.profit));

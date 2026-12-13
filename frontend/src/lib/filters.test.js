@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { before, test } = require('node:test');
 
+let dashboardPeriod;
 let parseFilters;
 let toSearch;
 let periodToRange;
@@ -17,6 +18,7 @@ let pickInsight;
 
 before(async () => {
   ({
+    dashboardPeriod,
     parseFilters,
     toSearch,
     periodToRange,
@@ -243,5 +245,15 @@ test('numbered periods include today and cover the stated number of calendar day
       assert.equal(eachDay(previous.from, previous.to).length, Number(period));
       assert.equal(eachDay(previous.to, current.from).length, 2);
     }
+  }
+});
+
+test('dashboard prefetch and period controls use the same valid ranges and default', () => {
+  for (const period of ['7', '30', '90']) {
+    assert.equal(dashboardPeriod(`?period=${period}`), period);
+    assert.equal(dashboardPeriod(new URLSearchParams({ period })), period);
+  }
+  for (const search of ['', '?period=all', '?period=365', '?period=bogus']) {
+    assert.equal(dashboardPeriod(search), '30');
   }
 });

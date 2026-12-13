@@ -6,8 +6,8 @@ import {
   CartesianGrid,
   Cell,
   ComposedChart,
+  Customized,
   Line,
-  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -21,6 +21,7 @@ import { AXIS_TICK, CHART } from '../lib/theme';
 import { curveSummary, toneTextClass, withDrawdown } from '../lib/tone';
 import { cn } from '../lib/utils';
 import { ChartExtremeDot, latestExtremeDates } from './ChartExtremeDot';
+import { PreviewMarker } from './ChartPreview';
 import { ChartTooltipFrame, formatLongDate, formatShortDate } from './ds/ChartTooltip';
 import { EmptyState } from './ds/Section';
 
@@ -130,7 +131,6 @@ export default function PerformanceChart({
   height = 300,
   mode = 'line',
   onDateSelect,
-  previewDate,
   testId,
   className,
   emptyText = 'Ingen oppgjorte spill i perioden',
@@ -167,7 +167,6 @@ export default function PerformanceChart({
   const lastText = `${last > 0 ? '+' : ''}${formatAxisAmount(last, currency)}`;
   const animate = !reducedMotion;
   const clickable = Boolean(onDateSelect);
-  const preview = previewDate && rows.find((row) => row.date === previewDate);
 
   const handleClick = (state) => {
     const date = state?.activeLabel || state?.activePayload?.[0]?.payload?.date;
@@ -307,21 +306,7 @@ export default function PerformanceChart({
             />
           )}
 
-          {preview && (
-            <ReferenceLine yAxisId="main" x={preview.date} stroke={CHART.axis} strokeDasharray="3 3" isFront />
-          )}
-          {preview && (
-            <ReferenceDot
-              yAxisId="main"
-              x={preview.date}
-              y={preview.cumulative_pl}
-              r={5}
-              fill={CHART.background}
-              stroke={toneColor(preview.cumulative_pl)}
-              strokeWidth={2}
-              isFront
-            />
-          )}
+          <Customized component={PreviewMarker} />
           <ReferenceLine
             yAxisId="main"
             y={last}

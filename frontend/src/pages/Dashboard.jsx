@@ -4,6 +4,7 @@ import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-rout
 import { toast } from 'sonner';
 import BetSummary from '../components/BetSummary';
 import BetTicketDialog from '../components/BetTicketDialog';
+import { ChartPreview } from '../components/ChartPreview';
 import Delta from '../components/ds/Delta';
 import HeatStrip from '../components/ds/HeatStrip';
 import { Metric, MetricRail } from '../components/ds/Metric';
@@ -18,13 +19,20 @@ import { Button } from '../components/ui/button';
 import { computeActiveKpis, formatBetDate, getMatchSummary } from '../lib/betsDisplay';
 import { missingComboLegs } from '../lib/betTicket';
 import { localDateKey } from '../lib/calendar';
-import { analyticsPath, betsPath, calendarPath, periodToRange } from '../lib/filters';
+import {
+  analyticsPath,
+  betsPath,
+  calendarPath,
+  DASHBOARD_PERIODS,
+  dashboardPeriod,
+  periodToRange,
+} from '../lib/filters';
 import { formatCurrency, formatPercent } from '../lib/format';
 import { useBet, useDashboard, usePreviousDashboardSummary } from '../lib/queries';
 import { curveSummary, delta, toneTextClass } from '../lib/tone';
 
 const PENDING_PREVIEW = 6;
-const PERIODS = ['7', '30', '90'].map((value) => ({ value, label: `${value} d`, ariaLabel: `Siste ${value} dager` }));
+const PERIODS = DASHBOARD_PERIODS.map((value) => ({ value, label: `${value} d`, ariaLabel: `Siste ${value} dager` }));
 
 function formatPoints(value) {
   return `${value.toLocaleString('nb-NO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} pp`;
@@ -254,7 +262,6 @@ function DashboardMetrics({ stats, previous, period, currency }) {
 
 function Results({ stats, previous, period, currency, chartData }) {
   const navigate = useNavigate();
-  const [previewDate, setPreviewDate] = useState(null);
   const pl = stats.total_profit_loss || 0;
   const curve = curveSummary(chartData);
   const range = periodToRange(period);
@@ -309,7 +316,6 @@ function Results({ stats, previous, period, currency, chartData }) {
           data={chartData}
           currency={currency}
           height={218}
-          previewDate={previewDate}
           testId="dashboard-chart"
           onDateSelect={(date) => navigate(calendarPath({ date, month: String(date).slice(0, 7) }))}
         />
@@ -321,14 +327,7 @@ function Results({ stats, previous, period, currency, chartData }) {
         </TextLink>
       </div>
       <div className="border-t border-hairline bg-sunken/30 px-4 py-3.5 sm:px-6">
-        <HeatStrip
-          onPreview={setPreviewDate}
-          from={range.from}
-          to={range.to}
-          rows={chartData}
-          currency={currency}
-          todayKey={localDateKey()}
-        />
+        <HeatStrip from={range.from} to={range.to} rows={chartData} currency={currency} todayKey={localDateKey()} />
       </div>
     </Panel>
   );
@@ -337,8 +336,7 @@ function Results({ stats, previous, period, currency, chartData }) {
 export default function Dashboard() {
   const { user } = useOutletContext();
   const [search, setSearch] = useSearchParams();
-  const selected = search.get('period');
-  const period = PERIODS.some(({ value }) => value === selected) ? selected : '30';
+  const period = dashboardPeriod(search);
   const [detailBet, setDetailBet] = useState(null);
   const currency = user?.currency || 'NOK';
   const { data: dashboard, isPending, isPlaceholderData, refetch } = useDashboard(period);
@@ -442,7 +440,9 @@ export default function Dashboard() {
           aria-busy={isPlaceholderData}
           className="report-grid grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(252px,30%)] xl:gap-5"
         >
-          <Results {...summaryProps} chartData={chartData} />
+          <ChartPreview key={summaryProps.period}>
+            <Results {...summaryProps} chartData={chartData} />
+          </ChartPreview>
           <DashboardMetrics {...summaryProps} />
           <Panel aria-labelledby="outcome-title" className="flex min-w-0 flex-col p-5">
             <SectionHeader

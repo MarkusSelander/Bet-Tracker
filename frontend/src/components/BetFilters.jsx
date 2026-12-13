@@ -1,5 +1,5 @@
 import { Search, SlidersHorizontal, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ODDS_RANGES } from '../lib/filters';
 import { STATUS_LABELS, TICKET_TYPE_LABELS } from '../lib/format';
 import { Kbd } from './ds/Section';
@@ -27,7 +27,7 @@ const FIELDS = [
   { key: 'oddsRange', label: 'Odds', all: 'Alle odds' },
 ];
 
-function FilterSelect({ field, options, value, onChange }) {
+const FilterSelect = memo(({ field, options, value, onChange }) => {
   const { key, label, all, labels, testId } = field;
   const active = Boolean(value && value !== 'all');
   const display = active ? labels?.[value] || value : label;
@@ -51,7 +51,8 @@ function FilterSelect({ field, options, value, onChange }) {
       </SelectContent>
     </Select>
   );
-}
+});
+FilterSelect.displayName = 'FilterSelect';
 
 export default function BetFilters({ filters, bets, onChange, onClear }) {
   const [expanded, setExpanded] = useState(false);
@@ -66,7 +67,7 @@ export default function BetFilters({ filters, bets, onChange, onClear }) {
   // Router updates are transitions. Keep keystrokes synchronous while the list and URL catch up.
   useEffect(() => {
     if (search === filters.q) return undefined;
-    const timer = setTimeout(() => onChange({ q: search }), 200);
+    const timer = setTimeout(() => onChange({ q: search }), 120);
     return () => clearTimeout(timer);
   }, [search, filters.q, onChange]);
 

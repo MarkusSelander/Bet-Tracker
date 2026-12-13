@@ -1,16 +1,21 @@
 import { Suspense, useEffect } from 'react';
 import { Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { dashboardPeriod } from '../lib/filters';
 import { setMoneyRates } from '../lib/format';
-import { useUsdRate } from '../lib/queries';
+import { prefetchDashboard, useUsdRate } from '../lib/queries';
 import PageFallback from './PageFallback';
 import Sidebar from './Sidebar';
 
 export default function Layout() {
   const { user } = useAuth();
-  const { pathname, hash } = useLocation();
+  const { pathname, search, hash } = useLocation();
   const navigation = useNavigationType();
-  const { data: fx } = useUsdRate();
+  const { data: fx } = useUsdRate(user?.currency);
+  // Start the report while the lazy dashboard bundle is loading.
+  useEffect(() => {
+    if (pathname === '/' || pathname === '/dashboard') prefetchDashboard(dashboardPeriod(search));
+  }, [pathname, search]);
   setMoneyRates({
     unitSize: user?.unit_size ?? null,
     nokPerUsd: fx?.nok_per_usd ?? null,

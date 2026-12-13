@@ -178,7 +178,7 @@ function HistoryTransfer() {
 
 export default function SettingsPage() {
   const { user, updateUser } = useAuth();
-  const { data: fx } = useUsdRate();
+  const { data: fx } = useUsdRate(user?.currency);
   const currency = user?.currency || 'NOK';
   const [unitSize, setUnitSize] = useState(user?.unit_size ? String(user.unit_size) : '');
   const [saving, setSaving] = useState(false);

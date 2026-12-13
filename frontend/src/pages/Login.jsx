@@ -7,9 +7,9 @@ import BrandMark from '../components/BrandMark';
 import { Button } from '../components/ui/button';
 import { useAuth } from '../contexts/AuthContext';
 import { googleAuthError } from '../lib/authForm';
-import { preloadDashboard } from '../lib/dashboardLoader';
 import { getSessionToken } from '../lib/fetch';
 import { getFirebaseAuth, isFirebaseReady } from '../lib/firebase';
+import { preloadDashboard } from '../lib/pageLoaders';
 
 function GoogleMark() {
   return (
@@ -57,7 +57,6 @@ export default function Login() {
   const submittingRef = useRef(false);
 
   useEffect(() => {
-    preloadDashboard();
     if (window.matchMedia('(pointer: fine)').matches) submitRef.current?.focus();
   }, []);
 
@@ -84,6 +83,7 @@ export default function Login() {
       return;
     }
 
+    preloadDashboard();
     const provider = new GoogleAuthProvider();
     submittingRef.current = true;
     setError('');

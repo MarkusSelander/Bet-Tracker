@@ -5,17 +5,17 @@ import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
 import { Toaster } from './components/ui/sonner';
 import { AuthProvider } from './contexts/AuthContext';
-import { loadDashboard } from './lib/dashboardLoader';
+import { pageLoaders } from './lib/pageLoaders';
 import { queryClient } from './lib/queryClient';
 import Login from './pages/Login';
 import PrivacyPage from './pages/PrivacyPage';
 
-const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'));
-const BetsPage = lazy(() => import('./pages/BetsPage'));
-const CalendarPage = lazy(() => import('./pages/CalendarPage'));
-const Dashboard = lazy(loadDashboard);
-const FavoritesPage = lazy(() => import('./pages/FavoritesPage'));
-const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const AnalyticsPage = lazy(pageLoaders.analytics);
+const BetsPage = lazy(pageLoaders.bets);
+const CalendarPage = lazy(pageLoaders.calendar);
+const Dashboard = lazy(pageLoaders.dashboard);
+const FavoritesPage = lazy(pageLoaders.favorites);
+const SettingsPage = lazy(pageLoaders.settings);
 
 function DashboardRedirect() {
   const { search, hash } = useLocation();

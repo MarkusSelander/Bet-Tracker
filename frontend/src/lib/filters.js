@@ -1,6 +1,7 @@
 import { localDateKey } from './calendar.js';
 
-const VALID_PERIODS = new Set(['7', '30', '90', '365', 'all', 'custom']);
+const DASHBOARD_PERIODS = ['7', '30', '90'];
+const VALID_PERIODS = new Set([...DASHBOARD_PERIODS, '365', 'all', 'custom']);
 const ODDS_BOUNDS = {
   '1.00-1.50': { odds_min: 1, odds_max: 1.5 },
   '1.51-2.00': { odds_min: 1.51, odds_max: 2 },
@@ -33,6 +34,11 @@ function toParams(input) {
   }
   if (typeof input.get === 'function') return new URLSearchParams(input.toString());
   return new URLSearchParams();
+}
+
+function dashboardPeriod(search) {
+  const period = toParams(search).get('period');
+  return DASHBOARD_PERIODS.includes(period) ? period : '30';
 }
 
 function parseFilters(input) {
@@ -186,6 +192,8 @@ function pickInsight(rows, direction = 'best', minSettled = 5) {
 }
 
 export {
+  DASHBOARD_PERIODS,
+  dashboardPeriod,
   ODDS_RANGES,
   parseFilters,
   toSearch,

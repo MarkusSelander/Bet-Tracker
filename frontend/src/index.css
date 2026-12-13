@@ -349,6 +349,29 @@
   container-type: inline-size;
 }
 
+.daily-compact,
+.daily-label {
+  display: none;
+}
+
+@container (max-width: 295px) {
+  .daily-heading {
+    display: none;
+  }
+  .daily-compact {
+    display: inline;
+  }
+}
+
+@container (min-width: 370px) {
+  .daily-label {
+    display: inline;
+  }
+  .daily-short {
+    display: none;
+  }
+}
+
 .daily-cell {
   @apply relative grid h-7 place-items-center rounded text-[11px] figure;
 }
